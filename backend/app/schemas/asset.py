@@ -1,0 +1,19 @@
+from datetime import datetime
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel
+
+
+class AssetResponse(BaseModel):
+    id: str
+    user_id: str
+    campaign_id: Optional[str] = None
+    kind: Literal["product_photo", "logo", "poster_export", "ai_bg"]
+    original_filename: str
+    mime_type: str
+    size_bytes: int
+    width: int
+    height: int
+    dominant_colors: List[str]
+    url: str
+    created_at: datetime

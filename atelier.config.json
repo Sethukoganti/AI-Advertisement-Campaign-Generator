@@ -1,0 +1,6 @@
+{
+  "appName": "Atelier",
+  "tagline": "AI Campaign Studio",
+  "defaultCurrency": "INR",
+  "supportedLanguages": ["English", "Hindi", "Spanish", "French", "German"]
+}
