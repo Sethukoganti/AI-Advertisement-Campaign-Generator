@@ -3,7 +3,8 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.deps import get_current_user, parse_object_id, rate_limit
@@ -12,6 +13,7 @@ from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import sanitize_and_process_image
 from app.schemas.asset import AssetResponse
+from app.services.poster_compositor import render_poster_png
 
 router = APIRouter(prefix="/assets", tags=["assets"], dependencies=[Depends(rate_limit)])
 
@@ -96,3 +98,56 @@ async def delete_asset(
     if file_path.exists():
         file_path.unlink(missing_ok=True)
     await db["assets"].delete_one({"_id": oid, "user_id": current_user["_id"]})
+
+
+class PosterRenderRequest(BaseModel):
+    template_id: str = "editorial_ivory"
+    aspect_ratio: Literal["1:1", "4:5", "9:16", "16:9"] = "1:1"
+    headline: str
+    subheadline: str = ""
+    cta_text: str = "Shop Now"
+    product_asset_id: Optional[str] = None
+    logo_asset_id: Optional[str] = None
+    accent_override: Optional[str] = None
+    product_offset_x: float = 0.5
+    product_offset_y: float = 0.48
+
+
+@router.post("/posters/render")
+async def render_poster(
+    payload: PosterRenderRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> Response:
+    prod_path: Optional[Path] = None
+    logo_path: Optional[Path] = None
+
+    if payload.product_asset_id:
+        p_oid = parse_object_id(payload.product_asset_id, "product_asset_id")
+        doc = await db["assets"].find_one({"_id": p_oid, "user_id": current_user["_id"]})
+        if doc:
+            prod_path = Path(doc["storage_path"])
+
+    if payload.logo_asset_id:
+        l_oid = parse_object_id(payload.logo_asset_id, "logo_asset_id")
+        doc = await db["assets"].find_one({"_id": l_oid, "user_id": current_user["_id"]})
+        if doc:
+            logo_path = Path(doc["storage_path"])
+
+    png_bytes = render_poster_png(
+        template_id=payload.template_id,
+        aspect_ratio=payload.aspect_ratio,
+        headline=payload.headline,
+        subheadline=payload.subheadline,
+        cta_text=payload.cta_text,
+        product_image_path=prod_path,
+        logo_image_path=logo_path,
+        accent_override=payload.accent_override,
+        product_offset_x=payload.product_offset_x,
+        product_offset_y=payload.product_offset_y,
+    )
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={"Content-Disposition": 'attachment; filename="atelier-poster.png"'},
+    )

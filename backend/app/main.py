@@ -7,11 +7,15 @@ from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
 from app.core.database import close_db, connect_db
 from app.core.errors import register_exception_handlers
+from app.providers.factory import get_embedding_provider
+from app.rag.seed_loader import ensure_seed_knowledge
+from app.workers.pipeline_runner import get_faiss_store
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await connect_db()
+    db = await connect_db()
+    await ensure_seed_knowledge(db, get_faiss_store(), get_embedding_provider())
     yield
     await close_db()
 

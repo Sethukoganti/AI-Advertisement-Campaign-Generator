@@ -1,10 +1,25 @@
-import { useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Sparkles } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Copy,
+  Download,
+  Heart,
+  History,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react'
 import { AppShell } from '@/components/AppShell'
-import { Button, Card, Skeleton, Tabs } from '@/components/ui'
+import { Button, Card, Modal, Select, Skeleton, Tabs } from '@/components/ui'
 import { apiFetch } from '@/lib/api'
+import { useAuthStore, useToastStore } from '@/app/store'
+import { useJobStream } from '@/hooks/useJobStream'
+import { PosterStudio } from '@/features/posters/PosterStudio'
+import { EmailAndWhatsApp, SocialMockups, SocialPostItem } from '@/features/previews/SocialAndMessaging'
+import { CalendarEventItem, CalendarStudio } from '@/features/calendar/CalendarStudio'
+import { BudgetPlan, BudgetStudio } from '@/features/budget/BudgetStudio'
 
 const STUDIO_TABS = [
   { id: 'strategy', label: 'Strategy' },
@@ -24,21 +39,144 @@ interface CampaignDetail {
   title: string
   status: string
   brief: {
-    product: { name: string; category: string; description: string; usp: string }
-    objective_budget: { objective: string; budget: number; currency: string; duration_days: number }
+    product: { name: string; category: string; usp: string }
+    asset_ids: string[]
     tone_language: { tone: string; language: string }
+  }
+  outputs: {
+    positioning?: string
+    personas?: { name: string; age_range: string; occupation: string; pain_points: string[]; motivations: string[]; preferred_channels: string[] }[]
+    persona_strategies?: Record<string, string>
+    channels?: { channel: string; priority: string; rationale: string; recommended_format: string }[]
+    slogans?: string[]
+    favorite_slogans?: string[]
+    descriptions?: { short: string; medium: string; long: string; promotional: string }
+    variations?: { angle_name: string; hook: string; headline: string; body: string; cta: string }[]
+    social_posts?: SocialPostItem[]
+    email?: { subject_lines: string[]; preview_text: string; plain_text: string; html_body: string }
+    whatsapp_drafts?: { id: string; label: string; message: string }[]
+    video_scripts?: { duration_target: number; title: string; hook: string; scenes: { scene_number: number; duration_seconds: number; visual: string; voiceover: string; on_screen_text: string }[] }[]
+    visual_concepts?: { title: string; mood: string; composition: string; color_direction: string }[]
+    calendar_events?: CalendarEventItem[]
+    budget_plan?: BudgetPlan
+    report_summary?: { executive_summary: string; kpis: string[]; risks_and_mitigations: string[] }
+    flagged_claims?: { location: string; phrase: string; reason: string }[]
   }
 }
 
 export default function StudioPage() {
   const { id } = useParams()
+  const queryClient = useQueryClient()
+  const token = useAuthStore((s) => s.token)
+  const pushToast = useToastStore((s) => s.push)
+
   const [activeTab, setActiveTab] = useState('strategy')
+  const [jobId, setJobId] = useState<string | null>(null)
+  const [itemTone, setItemTone] = useState('professional')
+  const [versionsOpen, setVersionsOpen] = useState(false)
+  const [versions, setVersions] = useState<{ version_number: number; source: string; created_at: string }[]>([])
 
   const { data: campaign, isLoading, isError, error } = useQuery({
     queryKey: ['campaign', id],
     queryFn: () => apiFetch<CampaignDetail>(`/campaigns/${id}`),
     enabled: Boolean(id),
   })
+
+  const onJobComplete = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+    pushToast('Campaign generated!', 'success')
+  }, [id, queryClient, pushToast])
+
+  const job = useJobStream(jobId, onJobComplete)
+
+  const startGeneration = async () => {
+    if (!id) return
+    try {
+      const res = await apiFetch<{ id: string }>(`/generate/campaigns/${id}`, { method: 'POST' })
+      setJobId(res.id)
+    } catch (err) {
+      pushToast((err as Error).message, 'error')
+    }
+  }
+
+  const retryGeneration = async () => {
+    if (!jobId) return
+    try {
+      await apiFetch(`/generate/jobs/${jobId}/retry`, { method: 'POST' })
+    } catch (err) {
+      pushToast((err as Error).message, 'error')
+    }
+  }
+
+  const saveOutputs = async (nextOutputs: CampaignDetail['outputs']) => {
+    if (!id) return
+    await apiFetch(`/campaigns/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ outputs: nextOutputs }),
+    })
+    queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+  }
+
+  const regenerateSection = async (section: string) => {
+    if (!id) return
+    try {
+      await apiFetch(`/generate/campaigns/${id}/regenerate-item`, {
+        method: 'POST',
+        body: JSON.stringify({ section, tone: itemTone }),
+      })
+      queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+      pushToast(`Regenerated ${section} (${itemTone} tone)`, 'success')
+    } catch (err) {
+      pushToast((err as Error).message, 'error')
+    }
+  }
+
+  const favoriteSlogan = async (text: string) => {
+    if (!id) return
+    try {
+      await apiFetch(`/campaigns/${id}/favorites`, {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      })
+      queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+      pushToast('Saved to favorites & brand memory', 'success')
+    } catch (err) {
+      pushToast((err as Error).message, 'error')
+    }
+  }
+
+  const openHistory = async () => {
+    if (!id) return
+    const list = await apiFetch<typeof versions>(`/campaigns/${id}/versions/outputs/all`)
+    setVersions(list)
+    setVersionsOpen(true)
+  }
+
+  const restoreVersion = async (versionNumber: number) => {
+    if (!id) return
+    await apiFetch(`/campaigns/${id}/versions/outputs/all/restore`, {
+      method: 'POST',
+      body: JSON.stringify({ version_number: versionNumber }),
+    })
+    setVersionsOpen(false)
+    queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+    pushToast(`Restored version #${versionNumber}`, 'success')
+  }
+
+  const downloadExport = async (path: string, filename: string) => {
+    const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+    const res = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!res.ok) return
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const out = campaign?.outputs || {}
 
   return (
     <AppShell>
@@ -47,8 +185,7 @@ export default function StudioPage() {
           <div className="flex items-center gap-3">
             <Link to="/dashboard">
               <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4" />
-                Back
+                <ArrowLeft className="h-4 w-4" /> Back
               </Button>
             </Link>
             <div>
@@ -59,38 +196,337 @@ export default function StudioPage() {
             </div>
           </div>
 
-          <Button disabled>
-            <Sparkles className="h-4 w-4" />
-            Generate Campaign (Phase 4)
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={openHistory}>
+              <History className="h-4 w-4" /> Versions
+            </Button>
+            <Button onClick={startGeneration} loading={job?.status === 'running' || job?.status === 'queued'}>
+              <Sparkles className="h-4 w-4" />
+              {out.slogans ? 'Regenerate Full Campaign' : 'Generate Campaign'}
+            </Button>
+          </div>
         </div>
 
-        {isLoading && <Skeleton className="h-64" />}
-
-        {isError && (
-          <Card className="p-6 border-red-600/40 text-red-600">
-            <p className="text-sm">{(error as Error).message}</p>
+        {job && job.status !== 'completed' && (
+          <Card className="p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium">
+              <span>Pipeline: {job.current_step || job.status}</span>
+              {job.status === 'failed' && (
+                <Button size="sm" variant="danger" onClick={retryGeneration}>
+                  Retry Failed Step
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-6 gap-1.5">
+              {job.steps.map((s) => (
+                <div
+                  key={s.name}
+                  className={`rounded px-2 py-1 text-[11px] text-center capitalize border ${
+                    s.status === 'completed'
+                      ? 'bg-[var(--atelier-primary)] text-[var(--atelier-primary-ink)] border-transparent'
+                      : s.status === 'running'
+                        ? 'border-[var(--atelier-gold)] animate-pulse'
+                        : s.status === 'failed'
+                          ? 'border-red-600 text-red-600'
+                          : 'border-[var(--atelier-border)] text-[var(--atelier-muted)]'
+                  }`}
+                >
+                  {s.name.replace('_', ' ')}
+                </div>
+              ))}
+            </div>
           </Card>
         )}
+
+        {out.flagged_claims && out.flagged_claims.length > 0 && (
+          <Card className="p-4 border-amber-600/40 bg-amber-500/10 text-sm flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">Content Honesty Check</p>
+              <p className="text-xs text-[var(--atelier-muted)]">
+                {out.flagged_claims.length} phrase(s) flagged for proof:{' '}
+                {out.flagged_claims.map((c) => `"${c.phrase}"`).join(', ')}
+              </p>
+            </div>
+          </Card>
+        )}
+
+        {isLoading && <Skeleton className="h-64" />}
+        {isError && <Card className="p-6 text-red-600">{(error as Error).message}</Card>}
 
         {campaign && (
           <>
             <Tabs items={STUDIO_TABS} activeId={activeTab} onChange={setActiveTab} />
-            <Card elevated className="p-6 space-y-3">
-              <h2 className="text-2xl font-semibold capitalize">
-                {activeTab.replace('_', ' ')} Workspace
-              </h2>
-              <p className="text-sm text-[var(--atelier-muted)]">
-                Brief saved for <strong>{campaign.brief.product.name}</strong> (
-                {campaign.brief.objective_budget.currency}{' '}
-                {campaign.brief.objective_budget.budget.toLocaleString()} ·{' '}
-                {campaign.brief.tone_language.tone} tone in {campaign.brief.tone_language.language}).
-                AI generation and interactive editing for this tab will be wired in Phase 4–6.
-              </p>
-            </Card>
+
+            {activeTab === 'strategy' && (
+              <div className="space-y-6">
+                {out.positioning ? (
+                  <>
+                    <Card elevated className="p-6">
+                      <h2 className="text-2xl font-semibold mb-2">Positioning</h2>
+                      <p className="text-sm">{out.positioning}</p>
+                    </Card>
+                    <div className="grid gap-5 md:grid-cols-2">
+                      {out.personas?.map((p) => (
+                        <Card key={p.name} elevated className="p-6 space-y-2">
+                          <h3 className="text-xl font-semibold">{p.name}</h3>
+                          <p className="text-xs text-[var(--atelier-muted)]">
+                            {p.age_range} · {p.occupation}
+                          </p>
+                          <p className="text-sm">
+                            <strong>Strategy:</strong> {out.persona_strategies?.[p.name]}
+                          </p>
+                          <p className="text-xs text-[var(--atelier-muted)]">
+                            Channels: {p.preferred_channels.join(', ')}
+                          </p>
+                        </Card>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <Card className="p-8 text-center text-sm text-[var(--atelier-muted)]">
+                    Click <strong>Generate Campaign</strong> above to create personas, copy, posters, calendar, and budget.
+                  </Card>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'copy' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={itemTone}
+                      onChange={(e) => setItemTone(e.target.value)}
+                      options={[
+                        { value: 'professional', label: 'Tone: Professional' },
+                        { value: 'emotional', label: 'Tone: Emotional' },
+                        { value: 'humorous', label: 'Tone: Humorous' },
+                        { value: 'persuasive', label: 'Tone: Persuasive' },
+                      ]}
+                    />
+                    <Button size="sm" variant="secondary" onClick={() => regenerateSection('slogans')}>
+                      <RefreshCw className="h-3.5 w-3.5" /> Regenerate Slogans
+                    </Button>
+                  </div>
+                </div>
+
+                <Card elevated className="p-6 space-y-3">
+                  <h3 className="text-2xl font-semibold">Slogans & Taglines ({out.slogans?.length || 0})</h3>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {out.slogans?.map((s, i) => {
+                      const isFav = out.favorite_slogans?.includes(s)
+                      return (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[var(--atelier-border)] px-3.5 py-2.5 text-sm"
+                        >
+                          <span>{s}</span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label="Favorite slogan"
+                              onClick={() => favoriteSlogan(s)}
+                              className="p-1 cursor-pointer"
+                            >
+                              <Heart
+                                className={`h-4 w-4 ${
+                                  isFav ? 'fill-[var(--atelier-primary)] text-[var(--atelier-primary)]' : 'text-[var(--atelier-muted)]'
+                                }`}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Copy slogan"
+                              onClick={() => {
+                                navigator.clipboard.writeText(s)
+                                pushToast('Copied slogan', 'success')
+                              }}
+                              className="p-1 text-[var(--atelier-muted)] hover:text-[var(--atelier-text)] cursor-pointer"
+                            >
+                              <Copy className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </Card>
+
+                {out.descriptions && (
+                  <Card elevated className="p-6 space-y-3">
+                    <h3 className="text-2xl font-semibold">Product Descriptions</h3>
+                    {Object.entries(out.descriptions).map(([k, val]) => (
+                      <div key={k} className="space-y-1">
+                        <p className="text-xs uppercase tracking-wider text-[var(--atelier-muted)]">{k}</p>
+                        <p className="text-sm">{val}</p>
+                      </div>
+                    ))}
+                  </Card>
+                )}
+
+                {out.variations && (
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {out.variations.map((v) => (
+                      <Card key={v.angle_name} elevated className="p-5 space-y-2">
+                        <span className="text-xs uppercase tracking-wider text-[var(--atelier-primary)]">
+                          {v.angle_name}
+                        </span>
+                        <h4 className="font-editorial text-xl font-semibold">{v.headline}</h4>
+                        <p className="text-xs text-[var(--atelier-muted)]">{v.hook}</p>
+                        <p className="text-sm">{v.body}</p>
+                        <p className="text-xs font-semibold">CTA: {v.cta}</p>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'posters' && (
+              <PosterStudio
+                defaultHeadline={out.slogans?.[0] || campaign.brief.product.name}
+                defaultSubheadline={campaign.brief.product.usp || campaign.brief.product.category}
+                assetIds={campaign.brief.asset_ids || []}
+              />
+            )}
+
+            {activeTab === 'social' && (
+              <SocialMockups
+                posts={out.social_posts || []}
+                brandName={campaign.brief.product.name}
+              />
+            )}
+
+            {activeTab === 'email_whatsapp' && (
+              <EmailAndWhatsApp email={out.email} whatsapp={out.whatsapp_drafts} />
+            )}
+
+            {activeTab === 'video_scripts' && (
+              <div className="space-y-5">
+                {out.video_scripts?.map((vs) => (
+                  <Card key={vs.title} elevated className="p-6 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-2xl font-semibold">{vs.title}</h3>
+                      <span className="text-xs font-medium text-[var(--atelier-muted)]">
+                        Target: {vs.duration_target}s (Sum:{' '}
+                        {vs.scenes.reduce((a, b) => a + b.duration_seconds, 0)}s)
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-[var(--atelier-border)] text-xs uppercase text-[var(--atelier-muted)]">
+                            <th className="py-2 pr-3">Sec</th>
+                            <th className="py-2 pr-3">Visual</th>
+                            <th className="py-2 pr-3">Voiceover</th>
+                            <th className="py-2">On-Screen Text</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {vs.scenes.map((sc) => (
+                            <tr key={sc.scene_number} className="border-b border-[var(--atelier-border)]/50">
+                              <td className="py-2 pr-3 font-medium">{sc.duration_seconds}s</td>
+                              <td className="py-2 pr-3">{sc.visual}</td>
+                              <td className="py-2 pr-3">{sc.voiceover}</td>
+                              <td className="py-2 font-medium">{sc.on_screen_text}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'channels' && (
+              <div className="grid gap-4 md:grid-cols-2">
+                {out.channels?.map((ch) => (
+                  <Card key={ch.channel} elevated className="p-5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xl font-semibold">{ch.channel}</h3>
+                      <span className="rounded-full border border-[var(--atelier-border)] px-2.5 py-0.5 text-xs capitalize">
+                        {ch.priority}
+                      </span>
+                    </div>
+                    <p className="text-sm">{ch.rationale}</p>
+                    <p className="text-xs text-[var(--atelier-muted)]">Format: {ch.recommended_format}</p>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            {activeTab === 'calendar' && (
+              <CalendarStudio
+                campaignId={campaign.id}
+                events={out.calendar_events || []}
+                onReschedule={(updated) => saveOutputs({ ...out, calendar_events: updated })}
+              />
+            )}
+
+            {activeTab === 'budget' && out.budget_plan && (
+              <BudgetStudio
+                campaignId={campaign.id}
+                plan={out.budget_plan}
+                onUpdated={(next) =>
+                  queryClient.setQueryData(['campaign', id], {
+                    ...campaign,
+                    outputs: { ...out, budget_plan: next },
+                  })
+                }
+              />
+            )}
+
+            {activeTab === 'report' && (
+              <Card elevated className="p-6 space-y-4">
+                <h2 className="text-2xl font-semibold">Executive Report & Asset Bundle</h2>
+                <p className="text-sm">{out.report_summary?.executive_summary}</p>
+                <div className="flex flex-wrap gap-3 pt-2">
+                  <Button
+                    onClick={() =>
+                      downloadExport(`/export/campaigns/${campaign.id}/report.pdf`, `atelier-report-${campaign.id}.pdf`)
+                    }
+                  >
+                    <Download className="h-4 w-4" /> Download PDF Report (₹)
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      downloadExport(`/export/campaigns/${campaign.id}/bundle.zip`, `atelier-bundle-${campaign.id}.zip`)
+                    }
+                  >
+                    <Download className="h-4 w-4" /> Download Full Asset ZIP
+                  </Button>
+                </div>
+              </Card>
+            )}
           </>
         )}
       </div>
+
+      <Modal open={versionsOpen} title="Version History" onClose={() => setVersionsOpen(false)}>
+        {versions.length === 0 ? (
+          <p className="text-sm text-[var(--atelier-muted)]">No saved edits yet.</p>
+        ) : (
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {versions.map((v) => (
+              <div
+                key={v.version_number}
+                className="flex items-center justify-between rounded-lg border border-[var(--atelier-border)] p-3 text-sm"
+              >
+                <div>
+                  <p className="font-medium">Version #{v.version_number}</p>
+                  <p className="text-xs text-[var(--atelier-muted)]">{v.source}</p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => restoreVersion(v.version_number)}>
+                  Restore
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </AppShell>
   )
 }

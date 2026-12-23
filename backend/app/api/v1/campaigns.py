@@ -1,19 +1,23 @@
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from pymongo import DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.deps import get_current_user, parse_object_id, rate_limit
 from app.core.database import get_db
 from app.core.errors import AppError
+from app.providers.factory import get_embedding_provider
 from app.schemas.campaign import (
     CampaignBrief,
     CampaignCreateRequest,
     CampaignResponse,
     CampaignUpdateRequest,
 )
+from app.services.budget_engine import compute_budget_plan
+from app.workers.pipeline_runner import get_faiss_store
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"], dependencies=[Depends(rate_limit)])
 
@@ -103,6 +107,27 @@ async def update_campaign(
         updates["outputs"] = payload.outputs
 
     await db["campaigns"].update_one({"_id": oid, "user_id": current_user["_id"]}, {"$set": updates})
+    if payload.outputs is not None:
+        last_ver = (
+            await db["content_versions"]
+            .find({"campaign_id": oid, "section": "outputs", "item_id": "all"})
+            .sort("version_number", DESCENDING)
+            .limit(1)
+            .to_list(length=1)
+        )
+        next_ver = (last_ver[0]["version_number"] + 1) if last_ver else 1
+        await db["content_versions"].insert_one(
+            {
+                "user_id": current_user["_id"],
+                "campaign_id": oid,
+                "section": "outputs",
+                "item_id": "all",
+                "version_number": next_ver,
+                "data": existing.get("outputs", {}),
+                "source": "user_edit",
+                "created_at": datetime.now(timezone.utc),
+            }
+        )
     updated = await db["campaigns"].find_one({"_id": oid})
     return _to_campaign_response(updated)
 
@@ -145,3 +170,133 @@ async def delete_campaign(
     if res.deleted_count == 0:
         raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
     await db["content_versions"].delete_many({"campaign_id": oid, "user_id": current_user["_id"]})
+
+
+class BudgetRecalcRequest(BaseModel):
+    weights: Dict[str, float]
+
+
+@router.post("/{campaign_id}/budget/recalculate")
+async def recalculate_budget(
+    campaign_id: str,
+    payload: BudgetRecalcRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    campaign = await db["campaigns"].find_one({"_id": oid, "user_id": current_user["_id"]})
+    if not campaign:
+        raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
+    obj = campaign["brief"]["objective_budget"]
+    plan = compute_budget_plan(
+        total_budget=obj.get("budget", 25000.0),
+        currency=obj.get("currency", "INR"),
+        platforms=obj.get("platforms", []),
+        duration_days=obj.get("duration_days", 30),
+        custom_weights=payload.weights,
+    )
+    outputs = dict(campaign.get("outputs", {}))
+    outputs["budget_plan"] = plan
+    await db["campaigns"].update_one(
+        {"_id": oid},
+        {"$set": {"outputs": outputs, "updated_at": datetime.now(timezone.utc)}},
+    )
+    return plan
+
+
+@router.get("/{campaign_id}/versions/{section}/{item_id}")
+async def list_versions(
+    campaign_id: str,
+    section: str,
+    item_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> List[dict]:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    docs = (
+        await db["content_versions"]
+        .find({"campaign_id": oid, "user_id": current_user["_id"], "section": section, "item_id": item_id})
+        .sort("version_number", DESCENDING)
+        .limit(20)
+        .to_list(length=20)
+    )
+    return [
+        {
+            "version_number": d["version_number"],
+            "source": d["source"],
+            "created_at": d["created_at"],
+            "data": d["data"],
+        }
+        for d in docs
+    ]
+
+
+class RestoreRequest(BaseModel):
+    version_number: int
+
+
+@router.post("/{campaign_id}/versions/{section}/{item_id}/restore", response_model=CampaignResponse)
+async def restore_version(
+    campaign_id: str,
+    section: str,
+    item_id: str,
+    payload: RestoreRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> CampaignResponse:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    ver = await db["content_versions"].find_one(
+        {
+            "campaign_id": oid,
+            "user_id": current_user["_id"],
+            "section": section,
+            "item_id": item_id,
+            "version_number": payload.version_number,
+        }
+    )
+    if not ver:
+        raise AppError("NOT_FOUND", "Version not found", status_code=404)
+    await db["campaigns"].update_one(
+        {"_id": oid, "user_id": current_user["_id"]},
+        {"$set": {"outputs": ver["data"], "updated_at": datetime.now(timezone.utc)}},
+    )
+    updated = await db["campaigns"].find_one({"_id": oid})
+    return _to_campaign_response(updated)
+
+
+class FavoriteRequest(BaseModel):
+    text: str
+
+
+@router.post("/{campaign_id}/favorites")
+async def save_favorite_copy(
+    campaign_id: str,
+    payload: FavoriteRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    campaign = await db["campaigns"].find_one({"_id": oid, "user_id": current_user["_id"]})
+    if not campaign:
+        raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
+
+    outputs = dict(campaign.get("outputs", {}))
+    favs = list(outputs.get("favorite_slogans", []))
+    if payload.text not in favs:
+        favs.append(payload.text)
+    outputs["favorite_slogans"] = favs
+    await db["campaigns"].update_one(
+        {"_id": oid},
+        {"$set": {"outputs": outputs, "updated_at": datetime.now(timezone.utc)}},
+    )
+
+    await get_faiss_store().add_chunk(
+        db,
+        get_embedding_provider(),
+        user_id=current_user["_id"],
+        scope="user",
+        source_type="favorite_copy",
+        title=f"Favorite copy for {campaign['title']}",
+        content=payload.text,
+    )
+    return {"favorite_slogans": favs}
