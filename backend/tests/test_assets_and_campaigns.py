@@ -49,12 +49,24 @@ async def test_upload_image_and_ownership(client: AsyncClient) -> None:
     assert asset["width"] == 64
     assert asset["dominant_colors"][0] == "#7B2D26"
 
+    metadata = await client.get(
+        f"/api/v1/assets/{asset['id']}",
+        headers={"Authorization": f"Bearer {token_a}"},
+    )
+    assert metadata.status_code == 200
+    assert metadata.json()["kind"] == "product_photo"
+
     # User B cannot access User A's asset
     forbidden = await client.get(
         asset["url"],
         headers={"Authorization": f"Bearer {token_b}"},
     )
     assert forbidden.status_code == 404
+    forbidden_metadata = await client.get(
+        f"/api/v1/assets/{asset['id']}",
+        headers={"Authorization": f"Bearer {token_b}"},
+    )
+    assert forbidden_metadata.status_code == 404
 
     # User A can delete their asset
     deleted = await client.delete(

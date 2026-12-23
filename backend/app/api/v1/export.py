@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Optional
+from typing import Dict, List, Optional, Tuple
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends
@@ -15,10 +15,13 @@ from app.services.report_service import build_campaign_pdf, build_campaign_zip
 router = APIRouter(prefix="/export", tags=["export"], dependencies=[Depends(rate_limit)])
 
 
-async def _find_campaign_assets(db: AsyncDatabase, campaign: dict) -> tuple[Optional[Path], Optional[Path]]:
+async def _find_campaign_assets(
+    db: AsyncDatabase, campaign: dict
+) -> Tuple[Optional[Path], Optional[Path], List[Dict[str, str]]]:
     asset_ids = campaign.get("brief", {}).get("asset_ids", [])
     product_path: Optional[Path] = None
     logo_path: Optional[Path] = None
+    campaign_assets: List[Dict[str, str]] = []
     for aid in asset_ids:
         if not ObjectId.is_valid(aid):
             continue
@@ -26,11 +29,19 @@ async def _find_campaign_assets(db: AsyncDatabase, campaign: dict) -> tuple[Opti
         if not asset:
             continue
         p = Path(asset["storage_path"])
+        campaign_assets.append(
+            {
+                "id": str(asset["_id"]),
+                "kind": asset["kind"],
+                "original_filename": asset.get("original_filename", "asset"),
+                "storage_path": str(p),
+            }
+        )
         if asset["kind"] == "product_photo" and product_path is None:
             product_path = p
         elif asset["kind"] == "logo" and logo_path is None:
             logo_path = p
-    return product_path, logo_path
+    return product_path, logo_path, campaign_assets
 
 
 @router.get("/campaigns/{campaign_id}/calendar.csv")
@@ -99,8 +110,8 @@ async def download_bundle_zip(
     campaign = await db["campaigns"].find_one({"_id": c_oid, "user_id": current_user["_id"]})
     if not campaign:
         raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
-    product_path, logo_path = await _find_campaign_assets(db, campaign)
-    zip_bytes = build_campaign_zip(campaign, product_path, logo_path)
+    product_path, logo_path, campaign_assets = await _find_campaign_assets(db, campaign)
+    zip_bytes = build_campaign_zip(campaign, product_path, logo_path, campaign_assets)
     return Response(
         content=zip_bytes,
         media_type="application/zip",

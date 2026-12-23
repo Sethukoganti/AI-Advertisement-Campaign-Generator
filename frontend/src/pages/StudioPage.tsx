@@ -5,7 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Copy,
-  Download,
+  FileText,
   Heart,
   History,
   RefreshCw,
@@ -14,7 +14,7 @@ import {
 import { AppShell } from '@/components/AppShell'
 import { Button, Card, Modal, Select, Skeleton, Tabs } from '@/components/ui'
 import { apiFetch } from '@/lib/api'
-import { useAuthStore, useToastStore } from '@/app/store'
+import { useToastStore } from '@/app/store'
 import { useJobStream } from '@/hooks/useJobStream'
 import { PosterStudio } from '@/features/posters/PosterStudio'
 import { EmailAndWhatsApp, SocialMockups, SocialPostItem } from '@/features/previews/SocialAndMessaging'
@@ -33,6 +33,41 @@ const STUDIO_TABS = [
   { id: 'budget', label: 'Budget' },
   { id: 'report', label: 'Report' },
 ]
+
+const TONE_OPTIONS = [
+  { value: 'professional', label: 'Professional' },
+  { value: 'emotional', label: 'Emotional' },
+  { value: 'humorous', label: 'Humorous' },
+  { value: 'persuasive', label: 'Persuasive' },
+]
+
+function ToneRegenerateControl({
+  section,
+  label,
+  defaultTone,
+  onRegenerate,
+}: {
+  section: string
+  label: string
+  defaultTone: string
+  onRegenerate: (section: string, tone: string) => void
+}) {
+  const [tone, setTone] = useState(defaultTone)
+
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <Select
+        label={`${label} tone`}
+        value={tone}
+        onChange={(event) => setTone(event.target.value)}
+        options={TONE_OPTIONS}
+      />
+      <Button size="sm" variant="secondary" onClick={() => onRegenerate(section, tone)}>
+        <RefreshCw className="h-3.5 w-3.5" /> Regenerate {label}
+      </Button>
+    </div>
+  )
+}
 
 interface CampaignDetail {
   id: string
@@ -67,12 +102,10 @@ interface CampaignDetail {
 export default function StudioPage() {
   const { id } = useParams()
   const queryClient = useQueryClient()
-  const token = useAuthStore((s) => s.token)
   const pushToast = useToastStore((s) => s.push)
 
   const [activeTab, setActiveTab] = useState('strategy')
   const [jobId, setJobId] = useState<string | null>(null)
-  const [itemTone, setItemTone] = useState('professional')
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [versions, setVersions] = useState<{ version_number: number; source: string; created_at: string }[]>([])
 
@@ -117,15 +150,15 @@ export default function StudioPage() {
     queryClient.invalidateQueries({ queryKey: ['campaign', id] })
   }
 
-  const regenerateSection = async (section: string) => {
+  const regenerateSection = async (section: string, tone: string) => {
     if (!id) return
     try {
       await apiFetch(`/generate/campaigns/${id}/regenerate-item`, {
         method: 'POST',
-        body: JSON.stringify({ section, tone: itemTone }),
+        body: JSON.stringify({ section, tone }),
       })
       queryClient.invalidateQueries({ queryKey: ['campaign', id] })
-      pushToast(`Regenerated ${section} (${itemTone} tone)`, 'success')
+      pushToast(`Regenerated ${section} (${tone} tone)`, 'success')
     } catch (err) {
       pushToast((err as Error).message, 'error')
     }
@@ -161,19 +194,6 @@ export default function StudioPage() {
     setVersionsOpen(false)
     queryClient.invalidateQueries({ queryKey: ['campaign', id] })
     pushToast(`Restored version #${versionNumber}`, 'success')
-  }
-
-  const downloadExport = async (path: string, filename: string) => {
-    const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-    const res = await fetch(`${base}${path}`, { headers: { Authorization: `Bearer ${token}` } })
-    if (!res.ok) return
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   const out = campaign?.outputs || {}
@@ -293,26 +313,11 @@ export default function StudioPage() {
 
             {activeTab === 'copy' && (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Select
-                      value={itemTone}
-                      onChange={(e) => setItemTone(e.target.value)}
-                      options={[
-                        { value: 'professional', label: 'Tone: Professional' },
-                        { value: 'emotional', label: 'Tone: Emotional' },
-                        { value: 'humorous', label: 'Tone: Humorous' },
-                        { value: 'persuasive', label: 'Tone: Persuasive' },
-                      ]}
-                    />
-                    <Button size="sm" variant="secondary" onClick={() => regenerateSection('slogans')}>
-                      <RefreshCw className="h-3.5 w-3.5" /> Regenerate Slogans
-                    </Button>
-                  </div>
-                </div>
-
                 <Card elevated className="p-6 space-y-3">
-                  <h3 className="text-2xl font-semibold">Slogans & Taglines ({out.slogans?.length || 0})</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-2xl font-semibold">Slogans & Taglines ({out.slogans?.length || 0})</h3>
+                    <ToneRegenerateControl section="slogans" label="slogans" defaultTone={campaign.brief.tone_language.tone} onRegenerate={regenerateSection} />
+                  </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {out.slogans?.map((s, i) => {
                       const isFav = out.favorite_slogans?.includes(s)
@@ -355,7 +360,10 @@ export default function StudioPage() {
 
                 {out.descriptions && (
                   <Card elevated className="p-6 space-y-3">
-                    <h3 className="text-2xl font-semibold">Product Descriptions</h3>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-2xl font-semibold">Product Descriptions</h3>
+                      <ToneRegenerateControl section="descriptions" label="descriptions" defaultTone={campaign.brief.tone_language.tone} onRegenerate={regenerateSection} />
+                    </div>
                     {Object.entries(out.descriptions).map(([k, val]) => (
                       <div key={k} className="space-y-1">
                         <p className="text-xs uppercase tracking-wider text-[var(--atelier-muted)]">{k}</p>
@@ -366,44 +374,85 @@ export default function StudioPage() {
                 )}
 
                 {out.variations && (
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {out.variations.map((v) => (
-                      <Card key={v.angle_name} elevated className="p-5 space-y-2">
-                        <span className="text-xs uppercase tracking-wider text-[var(--atelier-primary)]">
-                          {v.angle_name}
-                        </span>
-                        <h4 className="font-editorial text-xl font-semibold">{v.headline}</h4>
-                        <p className="text-xs text-[var(--atelier-muted)]">{v.hook}</p>
-                        <p className="text-sm">{v.body}</p>
-                        <p className="text-xs font-semibold">CTA: {v.cta}</p>
-                      </Card>
-                    ))}
+                  <div className="space-y-3">
+                    <div className="flex justify-end">
+                      <ToneRegenerateControl section="variations" label="variations" defaultTone={campaign.brief.tone_language.tone} onRegenerate={regenerateSection} />
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      {out.variations.map((v) => (
+                        <Card key={v.angle_name} elevated className="p-5 space-y-2">
+                          <span className="text-xs uppercase tracking-wider text-[var(--atelier-primary)]">
+                            {v.angle_name}
+                          </span>
+                          <h4 className="font-editorial text-xl font-semibold">{v.headline}</h4>
+                          <p className="text-xs text-[var(--atelier-muted)]">{v.hook}</p>
+                          <p className="text-sm">{v.body}</p>
+                          <p className="text-xs font-semibold">CTA: {v.cta}</p>
+                        </Card>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
             {activeTab === 'posters' && (
-              <PosterStudio
-                defaultHeadline={out.slogans?.[0] || campaign.brief.product.name}
-                defaultSubheadline={campaign.brief.product.usp || campaign.brief.product.category}
-                assetIds={campaign.brief.asset_ids || []}
-              />
+              <div className="space-y-6">
+                <PosterStudio
+                  defaultHeadline={out.slogans?.[0] || campaign.brief.product.name}
+                  defaultSubheadline={campaign.brief.product.usp || campaign.brief.product.category}
+                  assetIds={campaign.brief.asset_ids || []}
+                />
+                <Card elevated className="p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-2xl font-semibold">Written Visual Concepts</h3>
+                    <ToneRegenerateControl
+                      section="visual_concepts"
+                      label="visual concepts"
+                      defaultTone={campaign.brief.tone_language.tone}
+                      onRegenerate={regenerateSection}
+                    />
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {out.visual_concepts?.map((concept) => (
+                      <div key={concept.title} className="rounded-lg border border-[var(--atelier-border)] p-4 space-y-2">
+                        <h4 className="font-semibold">{concept.title}</h4>
+                        <p className="text-sm">{concept.mood}</p>
+                        <p className="text-xs text-[var(--atelier-muted)]">{concept.composition}</p>
+                        <p className="text-xs font-medium">{concept.color_direction}</p>
+                      </div>
+                    ))}
+                    {!out.visual_concepts?.length && (
+                      <p className="text-sm text-[var(--atelier-muted)]">Generate the campaign to create written visual concepts.</p>
+                    )}
+                  </div>
+                </Card>
+              </div>
             )}
 
             {activeTab === 'social' && (
               <SocialMockups
                 posts={out.social_posts || []}
                 brandName={campaign.brief.product.name}
+                defaultTone={campaign.brief.tone_language.tone}
+                onRegenerate={regenerateSection}
               />
             )}
 
             {activeTab === 'email_whatsapp' && (
-              <EmailAndWhatsApp email={out.email} whatsapp={out.whatsapp_drafts} />
+              <EmailAndWhatsApp
+                email={out.email}
+                whatsapp={out.whatsapp_drafts}
+                defaultTone={campaign.brief.tone_language.tone}
+                onRegenerate={regenerateSection}
+              />
             )}
 
             {activeTab === 'video_scripts' && (
               <div className="space-y-5">
+                <div className="flex justify-end">
+                  <ToneRegenerateControl section="video_scripts" label="video scripts" defaultTone={campaign.brief.tone_language.tone} onRegenerate={regenerateSection} />
+                </div>
                 {out.video_scripts?.map((vs) => (
                   <Card key={vs.title} elevated className="p-6 space-y-3">
                     <div className="flex items-center justify-between">
@@ -480,24 +529,18 @@ export default function StudioPage() {
 
             {activeTab === 'report' && (
               <Card elevated className="p-6 space-y-4">
-                <h2 className="text-2xl font-semibold">Executive Report & Asset Bundle</h2>
-                <p className="text-sm">{out.report_summary?.executive_summary}</p>
+                <h2 className="text-2xl font-semibold">Campaign Report</h2>
+                <p className="text-sm text-[var(--atelier-muted)]">
+                  Preview the complete campaign summary, audience, strategy, creatives, channels,
+                  calendar, budget estimates, proof checks, and KPIs before exporting.
+                </p>
+                <p className="text-sm">{out.report_summary?.executive_summary || 'Generate the campaign to prepare its full report.'}</p>
                 <div className="flex flex-wrap gap-3 pt-2">
-                  <Button
-                    onClick={() =>
-                      downloadExport(`/export/campaigns/${campaign.id}/report.pdf`, `atelier-report-${campaign.id}.pdf`)
-                    }
-                  >
-                    <Download className="h-4 w-4" /> Download PDF Report (₹)
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      downloadExport(`/export/campaigns/${campaign.id}/bundle.zip`, `atelier-bundle-${campaign.id}.zip`)
-                    }
-                  >
-                    <Download className="h-4 w-4" /> Download Full Asset ZIP
-                  </Button>
+                  <Link to={`/report/${campaign.id}`}>
+                    <Button>
+                      <FileText className="h-4 w-4" /> Preview Full Report & Exports
+                    </Button>
+                  </Link>
                 </div>
               </Card>
             )}

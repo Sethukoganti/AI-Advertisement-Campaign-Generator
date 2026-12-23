@@ -46,6 +46,14 @@ class _InMemoryCollection:
 
     def _matches(self, doc: dict, query: Dict[str, Any]) -> bool:
         for k, v in query.items():
+            if k == "$or":
+                if not any(self._matches(doc, clause) for clause in v):
+                    return False
+                continue
+            if k == "$and":
+                if not all(self._matches(doc, clause) for clause in v):
+                    return False
+                continue
             val = doc.get(k)
             if isinstance(v, dict):
                 if "$regex" in v:
@@ -67,6 +75,9 @@ class _InMemoryCollection:
             if self._matches(d, query):
                 return copy.deepcopy(d)
         return None
+
+    async def count_documents(self, query: Dict[str, Any]) -> int:
+        return sum(1 for d in self._docs if self._matches(d, query))
 
     def find(self, query: Dict[str, Any]) -> _InMemoryCursor:
         matched = [copy.deepcopy(d) for d in self._docs if self._matches(d, query)]

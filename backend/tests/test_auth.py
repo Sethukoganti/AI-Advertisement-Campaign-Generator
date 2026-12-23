@@ -17,6 +17,10 @@ async def test_register_login_and_me(client: AsyncClient) -> None:
     assert body["user"]["email"] == "founder@example.com"
     token = body["access_token"]
 
+    demos = await client.get("/api/v1/campaigns/", headers={"Authorization": f"Bearer {token}"})
+    assert demos.status_code == 200
+    assert any(campaign["is_demo"] for campaign in demos.json())
+
     # Duplicate email returns 409
     dup = await client.post(
         "/api/v1/auth/register",

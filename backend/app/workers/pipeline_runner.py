@@ -70,6 +70,7 @@ def _format_user_data(brief: dict, rag_context: List[dict]) -> str:
         f"<features>{', '.join(product.get('features', []))}</features>\n"
         f"<price>{product.get('price') or ''}</price>\n"
         f"<usp>{product.get('usp', '')}</usp>\n"
+        f"<website>{product.get('website') or ''}</website>\n"
         f"<location>{audience.get('location', 'India')}</location>\n"
         f"<age_groups>{', '.join(audience.get('age_groups', []))}</age_groups>\n"
         f"<interests>{', '.join(audience.get('interests', []))}</interests>\n"

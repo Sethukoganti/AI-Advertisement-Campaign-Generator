@@ -36,21 +36,34 @@ export function BudgetStudio({
     Object.fromEntries(plan.channels.map((c) => [c.channel, c.percentage])),
   )
   const [saving, setSaving] = useState(false)
+  const totalWeight = Object.values(weights).reduce((sum, value) => sum + value, 0)
 
   const handleSliderChange = (channel: string, newVal: number) => {
     const clamped = Math.max(0, Math.min(100, newVal))
     const others = Object.keys(weights).filter((k) => k !== channel)
-    const remaining = 100 - clamped
     const othersSum = others.reduce((acc, k) => acc + weights[k], 0)
     const next: Record<string, number> = { [channel]: clamped }
-    others.forEach((k, idx) => {
-      if (idx === others.length - 1) {
-        const used = Object.values(next).reduce((a, b) => a + b, 0)
-        next[k] = Math.max(0, Number((100 - used).toFixed(1)))
-      } else {
-        const ratio = othersSum > 0 ? weights[k] / othersSum : 1 / others.length
-        next[k] = Number((remaining * ratio).toFixed(1))
-      }
+    if (others.length === 0) {
+      setWeights(next)
+      return
+    }
+
+    const remainingTenths = Math.round((100 - clamped) * 10)
+    const ratios = others.map((key) => ({
+      key,
+      exactTenths:
+        remainingTenths * (othersSum > 0 ? weights[key] / othersSum : 1 / others.length),
+    }))
+    const allocatedTenths = ratios.map((entry) => Math.floor(entry.exactTenths))
+    const unallocatedTenths = remainingTenths - allocatedTenths.reduce((sum, value) => sum + value, 0)
+    const remainderOrder = ratios
+      .map((entry, index) => ({ index, fraction: entry.exactTenths - allocatedTenths[index] }))
+      .sort((a, b) => b.fraction - a.fraction)
+    for (let index = 0; index < unallocatedTenths; index += 1) {
+      allocatedTenths[remainderOrder[index % remainderOrder.length].index] += 1
+    }
+    ratios.forEach((entry, index) => {
+      next[entry.key] = allocatedTenths[index] / 10
     })
     setWeights(next)
   }
@@ -86,6 +99,9 @@ export function BudgetStudio({
             Apply Allocation (100%)
           </Button>
         </div>
+        <p className="text-right text-xs text-[var(--atelier-muted)]">
+          Allocation total: {totalWeight.toFixed(1)}%
+        </p>
 
         <div className="space-y-4">
           {plan.channels.map((ch) => {

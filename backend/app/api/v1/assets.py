@@ -84,6 +84,19 @@ async def get_asset_file(
     return FileResponse(path=file_path, media_type=asset["mime_type"])
 
 
+@router.get("/{asset_id}", response_model=AssetResponse)
+async def get_asset(
+    asset_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> AssetResponse:
+    oid = parse_object_id(asset_id, "asset_id")
+    asset = await db["assets"].find_one({"_id": oid, "user_id": current_user["_id"]})
+    if not asset:
+        raise AppError("NOT_FOUND", "Asset not found", status_code=404)
+    return _to_asset_response(asset)
+
+
 @router.delete("/{asset_id}", status_code=204)
 async def delete_asset(
     asset_id: str,
@@ -125,14 +138,18 @@ async def render_poster(
     if payload.product_asset_id:
         p_oid = parse_object_id(payload.product_asset_id, "product_asset_id")
         doc = await db["assets"].find_one({"_id": p_oid, "user_id": current_user["_id"]})
-        if doc:
+        if doc and doc["kind"] == "product_photo":
             prod_path = Path(doc["storage_path"])
+        elif doc and doc["kind"] == "logo":
+            logo_path = Path(doc["storage_path"])
 
     if payload.logo_asset_id:
         l_oid = parse_object_id(payload.logo_asset_id, "logo_asset_id")
         doc = await db["assets"].find_one({"_id": l_oid, "user_id": current_user["_id"]})
-        if doc:
+        if doc and doc["kind"] == "logo":
             logo_path = Path(doc["storage_path"])
+        elif doc and doc["kind"] == "product_photo":
+            prod_path = Path(doc["storage_path"])
 
     png_bytes = render_poster_png(
         template_id=payload.template_id,

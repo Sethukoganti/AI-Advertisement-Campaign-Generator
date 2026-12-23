@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button, Card, Input, Select } from '@/components/ui'
 import { useAuthStore, useToastStore } from '@/app/store'
+import { apiFetch } from '@/lib/api'
 
 const TEMPLATES = [
   { id: 'editorial_ivory', label: 'Editorial Ivory', bg: '#F6F1E7', card: '#FFFCF5', text: '#1C1A17', accent: '#7B2D26' },
@@ -18,6 +19,12 @@ interface PosterStudioProps {
   assetIds: string[]
 }
 
+interface AssetMetadata {
+  id: string
+  kind: 'product_photo' | 'logo'
+  dominant_colors: string[]
+}
+
 export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: PosterStudioProps) {
   const token = useAuthStore((s) => s.token)
   const pushToast = useToastStore((s) => s.push)
@@ -29,8 +36,13 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
   const [pos, setPos] = useState({ x: 0.5, y: 0.42 })
   const [dragging, setDragging] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [previewImages, setPreviewImages] = useState<{ product?: string; logo?: string }>({})
+  const [logoColors, setLogoColors] = useState<string[]>([])
+  const [accentOverride, setAccentOverride] = useState('')
+  const assetKey = assetIds.join(',')
 
   const tpl = TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0]
+  const accent = accentOverride || tpl.accent
   const aspectClass =
     aspectRatio === '1:1'
       ? 'aspect-square max-w-sm'
@@ -39,6 +51,55 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
         : aspectRatio === '9:16'
           ? 'aspect-[9/16] max-w-[260px]'
           : 'aspect-video max-w-lg'
+
+  useEffect(() => {
+    let active = true
+    let objectUrls: string[] = []
+    setPreviewImages({})
+    setLogoColors([])
+
+    const loadImages = async () => {
+      const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+      const ids = [...new Set(assetKey.split(',').filter(Boolean))]
+      const results = await Promise.all(
+          ids.map(async (id) => {
+            const asset = await apiFetch<AssetMetadata>(`/assets/${id}`)
+            const response = await fetch(`${base}/assets/${id}/file`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+            if (!response.ok) {
+              throw new Error(`Unable to preview uploaded ${asset.kind.replace('_', ' ')}`)
+            }
+            return {
+              kind: asset.kind,
+              dominant_colors: asset.dominant_colors,
+              url: URL.createObjectURL(await response.blob()),
+            }
+          }),
+      )
+      if (!active) {
+          results.forEach((result) => URL.revokeObjectURL(result.url))
+          return
+      }
+      objectUrls = results.map((result) => result.url)
+      setPreviewImages({
+          product: results.find((result) => result.kind === 'product_photo')?.url,
+          logo: results.find((result) => result.kind === 'logo')?.url,
+      })
+      setLogoColors(results.find((result) => result.kind === 'logo')?.dominant_colors || [])
+    }
+
+    if (assetKey) {
+      loadImages().catch((err: Error) => {
+          if (active) pushToast(err.message, 'error')
+      })
+    }
+
+    return () => {
+      active = false
+      objectUrls.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [assetKey, pushToast, token])
 
   const handleExportPng = async () => {
     setExporting(true)
@@ -58,6 +119,7 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
           cta_text: ctaText,
           product_asset_id: assetIds[0] || null,
           logo_asset_id: assetIds[1] || null,
+          accent_override: accentOverride || null,
           product_offset_x: pos.x,
           product_offset_y: pos.y,
         }),
@@ -101,6 +163,15 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
             ]}
           />
         </div>
+        <Select
+          label="Campaign accent"
+          value={accentOverride}
+          onChange={(e) => setAccentOverride(e.target.value)}
+          options={[
+            { value: '', label: `Template default (${tpl.accent})` },
+            ...logoColors.map((color) => ({ value: color, label: `Logo palette ${color}` })),
+          ]}
+        />
         <Input label="Headline" value={headline} onChange={(e) => setHeadline(e.target.value)} />
         <Input label="Subheadline" value={subheadline} onChange={(e) => setSubheadline(e.target.value)} />
         <Input label="Call to Action" value={ctaText} onChange={(e) => setCtaText(e.target.value)} />
@@ -118,8 +189,8 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
           onPointerMove={(e) => {
             if (!dragging) return
             const rect = e.currentTarget.getBoundingClientRect()
-            const x = Math.min(0.85, Math.max(0.15, (e.clientX - rect.left) / rect.width))
-            const y = Math.min(0.65, Math.max(0.2, (e.clientY - rect.top) / rect.height))
+            const x = Math.min(0.72, Math.max(0.28, (e.clientX - rect.left) / rect.width))
+            const y = Math.min(0.79, Math.max(0.21, (e.clientY - rect.top) / rect.height))
             setPos({ x, y })
           }}
           onPointerUp={() => setDragging(false)}
@@ -128,29 +199,49 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
           style={{ backgroundColor: tpl.bg }}
         >
           <div
-            className="h-full w-full rounded-lg border-2 p-5 flex flex-col justify-between"
-            style={{ backgroundColor: tpl.card, borderColor: tpl.accent, color: tpl.text }}
+            className="relative h-full w-full rounded-lg border-2 p-5 flex flex-col justify-between"
+            style={{ backgroundColor: tpl.card, borderColor: accent, color: tpl.text }}
           >
-            <div className="text-[10px] uppercase tracking-widest opacity-70">Atelier Studio</div>
+            <div className="text-[10px] uppercase tracking-widest opacity-70">
+              {previewImages.logo ? 'Brand' : 'Atelier Studio'}
+            </div>
+            {previewImages.logo && (
+              <img
+                src={previewImages.logo}
+                alt="Campaign logo"
+                className="absolute left-5 top-5 max-h-[10%] w-[14%] object-contain"
+              />
+            )}
 
             <div
               onPointerDown={() => setDragging(true)}
               style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing rounded-lg border border-dashed px-4 py-3 text-xs font-medium backdrop-blur-xs"
+              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing w-[56%] h-[42%] flex items-center justify-center"
             >
-              {assetIds.length > 0 ? 'Product Photo (Drag)' : 'Product Frame (Drag)'}
+              {previewImages.product ? (
+                <img
+                  src={previewImages.product}
+                  alt="Product photo preview; drag to reposition"
+                  draggable={false}
+                  className="h-full w-full object-contain pointer-events-none"
+                />
+              ) : (
+                <div className="rounded-lg border border-dashed px-4 py-3 text-xs font-medium backdrop-blur-xs">
+                  Product Frame (Drag)
+                </div>
+              )}
             </div>
 
             <div className="mt-auto space-y-2 pt-24">
               <p className="font-editorial text-2xl font-bold leading-tight">{headline}</p>
               {subheadline && (
-                <p className="text-xs font-medium" style={{ color: tpl.accent }}>
+                <p className="text-xs font-medium" style={{ color: accent }}>
                   {subheadline}
                 </p>
               )}
               <span
                 className="inline-block rounded-lg px-4 py-1.5 text-xs font-semibold"
-                style={{ backgroundColor: tpl.accent, color: tpl.card }}
+                style={{ backgroundColor: accent, color: tpl.card }}
               >
                 {ctaText}
               </span>
