@@ -85,6 +85,15 @@ interface CampaignDetail {
     positioning?: string
     personas?: { name: string; age_range: string; occupation: string; pain_points: string[]; motivations: string[]; preferred_channels: string[] }[]
     persona_strategies?: Record<string, string>
+    promotional_strategies?: string[]
+    creator_recommendations?: {
+      creator_type: string
+      platform: string
+      audience_fit: string
+      discovery_query: string
+      collaboration_brief: string
+      success_metric: string
+    }[]
     channels?: { channel: string; priority: string; rationale: string; recommended_format: string }[]
     slogans?: string[]
     favorite_slogans?: string[]
@@ -93,7 +102,7 @@ interface CampaignDetail {
     social_posts?: SocialPostItem[]
     email?: { subject_lines: string[]; preview_text: string; plain_text: string; html_body: string }
     whatsapp_drafts?: { id: string; label: string; message: string }[]
-    video_scripts?: { duration_target: number; title: string; hook: string; scenes: { scene_number: number; duration_seconds: number; visual: string; voiceover: string; on_screen_text: string }[] }[]
+    video_scripts?: { duration_target: number; title: string; hook: string; generation_prompt?: string; audio_direction?: string; scenes: { scene_number: number; duration_seconds: number; visual: string; voiceover: string; on_screen_text: string }[] }[]
     visual_concepts?: { title: string; mood: string; composition: string; color_direction: string }[]
     calendar_events?: CalendarEventItem[]
     budget_plan?: BudgetPlan
@@ -305,6 +314,36 @@ export default function StudioPage() {
                         </Card>
                       ))}
                     </div>
+                    {out.promotional_strategies?.length ? (
+                      <Card elevated className="p-6 space-y-3">
+                        <h2 className="text-2xl font-semibold">Promotional playbook</h2>
+                        <p className="text-sm text-[var(--atelier-muted)]">Executable campaigns with channel, cadence, funnel action, owner, and measurement—not generic tips.</p>
+                        <ol className="space-y-3 list-decimal list-inside">
+                          {out.promotional_strategies.map((strategy) => <li key={strategy} className="text-sm leading-6">{strategy}</li>)}
+                        </ol>
+                      </Card>
+                    ) : null}
+                    {out.creator_recommendations?.length ? (
+                      <Card elevated className="p-6 space-y-4">
+                        <div>
+                          <h2 className="text-2xl font-semibold">Creator collaboration shortlist</h2>
+                          <p className="text-sm text-[var(--atelier-muted)]">Discovery-ready archetypes and search queries. Verify current audience quality, rates, and availability before outreach.</p>
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-3">
+                          {out.creator_recommendations.map((creator) => (
+                            <div key={`${creator.creator_type}-${creator.platform}`} className="rounded-xl border border-[var(--atelier-border)] p-4 space-y-2">
+                              <p className="text-xs uppercase tracking-wider text-[var(--atelier-primary)]">{creator.platform}</p>
+                              <h3 className="font-semibold">{creator.creator_type}</h3>
+                              <p className="text-sm">{creator.audience_fit}</p>
+                              <p className="rounded-lg bg-[var(--atelier-bg)] p-3 text-xs"><strong>Search:</strong> {creator.discovery_query}</p>
+                              <p className="text-xs text-[var(--atelier-muted)]"><strong>Brief:</strong> {creator.collaboration_brief}</p>
+                              <p className="text-xs font-medium"><strong>Measure:</strong> {creator.success_metric}</p>
+                              <a className="text-xs font-semibold text-[var(--atelier-primary)] underline" href={`https://www.google.com/search?q=${encodeURIComponent(creator.discovery_query)}`} target="_blank" rel="noreferrer">Search creators online ↗</a>
+                            </div>
+                          ))}
+                        </div>
+                      </Card>
+                    ) : null}
                   </>
                 ) : (
                   <Card className="p-8 text-center text-sm text-[var(--atelier-muted)]">
@@ -465,6 +504,8 @@ export default function StudioPage() {
                         {vs.scenes.reduce((a, b) => a + b.duration_seconds, 0)}s)
                       </span>
                     </div>
+                    {vs.generation_prompt && <div className="rounded-xl bg-[var(--atelier-bg)] p-4 space-y-1"><p className="text-xs uppercase tracking-wider text-[var(--atelier-muted)]">AI video generation prompt</p><p className="text-sm leading-6">{vs.generation_prompt}</p></div>}
+                    {vs.audio_direction && <p className="text-sm"><strong>Audio direction:</strong> {vs.audio_direction}</p>}
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-sm">
                         <thead>

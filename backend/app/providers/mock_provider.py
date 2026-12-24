@@ -85,6 +85,37 @@ class MockTextProvider(TextProvider):
                             "recommended_format": "Editorial launch newsletter",
                         },
                     ],
+                    "promotional_strategies": [
+                        f"30-day launch funnel: publish two Instagram Reels per week showing {product_name} in use, retarget 50% viewers with a benefit-led carousel, and send qualified engagers to the product page. Owner: content lead. KPI: 3-second view rate, landing-page CTR, and add-to-cart rate.",
+                        f"Creator proof sprint: brief three {category.lower()} creators in {location} to make one honest use-case video and one story Q&A each. Reuse the best cut as paid social creative and respond to comments within 12 hours. KPI: saves, qualified DMs, creator-attributed visits, and cost per inquiry.",
+                        f"Warm conversion sequence: segment existing contacts by interest, send a useful product education message on WhatsApp in week 1, a comparison-led email in week 2, and a final product-story reminder in week 3. KPI: reply rate, product-page sessions, and inquiry-to-purchase conversion.",
+                    ],
+                    "creator_recommendations": [
+                        {
+                            "creator_type": "Micro creator in the product category (10k–75k followers)",
+                            "platform": "Instagram + Reels",
+                            "audience_fit": f"Finds {category.lower()} through practical demonstrations and saves; prioritize creators whose comments show purchase intent in {location}.",
+                            "discovery_query": f"{location} {category} creator honest review reels",
+                            "collaboration_brief": f"Ship {product_name} with a no-script brief: show first impression, one real use case, and the specific reason {usp.lower()} matters. Request raw footage plus a 30-day usage-rights option.",
+                            "success_metric": "Saves, qualified comments, creator-link visits, and cost per qualified inquiry",
+                        },
+                        {
+                            "creator_type": "Niche educator or reviewer",
+                            "platform": "YouTube Shorts + Instagram",
+                            "audience_fit": f"Adds trust for buyers who need evidence and comparisons before choosing {category.lower()}.",
+                            "discovery_query": f"best {category} review {location} YouTube Shorts",
+                            "collaboration_brief": f"Commission a 45–60 second compare-and-choose video: problem, three product details, who it is for, and a transparent CTA to learn more about {product_name}.",
+                            "success_metric": "Average watch time, click-through rate, and assisted conversions",
+                        },
+                        {
+                            "creator_type": "Local lifestyle / community creator",
+                            "platform": "Instagram Stories + WhatsApp",
+                            "audience_fit": f"Useful for local relevance and direct response among {location} customers with strong peer trust.",
+                            "discovery_query": f"{location} lifestyle creator {category} recommendations",
+                            "collaboration_brief": f"Create a story sequence with a poll, a real-world demonstration of {product_name}, and a question sticker. Follow with a tracked WhatsApp or website CTA; disclose the partnership.",
+                            "success_metric": "Poll responses, sticker replies, tracked visits, and inquiry conversion",
+                        },
+                    ],
                 }
             )
 
@@ -209,10 +240,12 @@ class MockTextProvider(TextProvider):
                             "title": "15s Crisp Reveal",
                             "hook": f"Meet {product_name}",
                             "scenes": [
-                                {"scene_number": 1, "duration_seconds": 5, "visual": "Close-up pan on product texture", "voiceover": f"Meet {product_name}.", "on_screen_text": product_name},
-                                {"scene_number": 2, "duration_seconds": 6, "visual": "Product in real-world use", "voiceover": usp, "on_screen_text": usp},
-                                {"scene_number": 3, "duration_seconds": 4, "visual": "Logo & clean end card", "voiceover": "Explore the collection today.", "on_screen_text": "Shop Now"},
+                                {"scene_number": 1, "duration_seconds": 5, "visual": "Close-up macro push-in on product texture, daylight, 4:5 safe crop", "voiceover": f"Meet {product_name}.", "on_screen_text": product_name},
+                                {"scene_number": 2, "duration_seconds": 6, "visual": "Hands demonstrate the product in a real home setting; cut on action", "voiceover": usp, "on_screen_text": usp},
+                                {"scene_number": 3, "duration_seconds": 4, "visual": "Hero product, logo and URL on a clean end card with a slow pull-back", "voiceover": "Explore the collection today.", "on_screen_text": "Shop Now"},
                             ],
+                            "generation_prompt": f"Create a premium 15-second vertical 9:16 marketing Reel for {product_name}. Use the supplied product image as the exact visual reference; preserve shape, color, logo and packaging. Scene 1: 5s macro push-in with soft daylight and shallow depth of field. Scene 2: 6s hands demonstrate the product in a believable home setting. Scene 3: 4s hero end card with logo, website-safe lower third and CTA. Editorial commercial lighting, smooth match cuts, no extra objects, no invented text, keep the center and lower third text-safe.",
+                            "audio_direction": "Warm, modern instrumental beat at 95 BPM; subtle tactile foley; confident voiceover, no distracting lyrics.",
                         },
                         {
                             "duration_target": 30,
@@ -223,6 +256,8 @@ class MockTextProvider(TextProvider):
                                 {"scene_number": 2, "duration_seconds": 14, "visual": f"Hands interacting with {product_name}", "voiceover": f"{product_name} pairs {usp.lower()} with effortless daily use.", "on_screen_text": usp},
                                 {"scene_number": 3, "duration_seconds": 8, "visual": "Full product lineup + URL", "voiceover": f"Order {product_name} online.", "on_screen_text": "Explore Collection"},
                             ],
+                            "generation_prompt": f"Create a 30-second 9:16 product-story advertisement for {product_name}. Start with an 8-second relatable before/after problem in a real {location} home, then 14 seconds of close, stable hands-on demonstration highlighting {usp}, ending with an 8-second product lineup and CTA. Use the supplied product image as source of truth, natural skin tones, controlled brand palette, clear text-safe margins, no unsupported claims, polished social-ad pacing.",
+                            "audio_direction": "Conversational voiceover with a light rhythmic bed; add a small transition swell at the product reveal and a clean CTA button sound.",
                         },
                         {
                             "duration_target": 60,
@@ -233,6 +268,8 @@ class MockTextProvider(TextProvider):
                                 {"scene_number": 2, "duration_seconds": 30, "visual": "Three feature callouts in motion", "voiceover": f"{product_name} delivers {usp.lower()} at every touchpoint.", "on_screen_text": "Built to Last"},
                                 {"scene_number": 3, "duration_seconds": 15, "visual": "Customer unboxing & CTA card", "voiceover": "See the full specs and order yours today.", "on_screen_text": "Learn More"},
                             ],
+                            "generation_prompt": f"Create a 60-second 16:9 + 9:16 adaptable brand film for {product_name}. Show the studio or product context, three intentional detail shots explaining {usp}, a real use case, and a final logo/URL end card. Keep product continuity exact to the supplied image, use soft directional light, deliberate camera movement, readable lower-third text-safe space, and a persuasive but honest CTA to explore the product.",
+                            "audio_direction": "Documentary-style warm narration, restrained ambient music, tactile foley under detail shots, and a clear final CTA pause.",
                         },
                     ],
                     "visual_concepts": [

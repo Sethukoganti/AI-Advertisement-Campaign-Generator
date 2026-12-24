@@ -66,6 +66,11 @@ def render_poster_png(
         width=3,
     )
 
+    # Add a subtle marketing background treatment so the poster reads as an ad,
+    # not a raw product photo on a blank canvas.
+    draw.ellipse([int(w * 0.58), int(h * 0.04), int(w * 1.08), int(h * 0.48)], fill=accent)
+    draw.ellipse([int(w * 0.66), int(h * 0.10), int(w * 0.98), int(h * 0.34)], fill=tpl["card"])
+
     # Place real product photo if provided
     if product_image_path and product_image_path.exists():
         with Image.open(product_image_path) as prod:
@@ -89,18 +94,23 @@ def render_poster_png(
     sub_font = _load_font(int(min(w, h) * 0.028))
     cta_font = _load_font(int(min(w, h) * 0.026))
 
-    wrapped = textwrap.fill(headline, width=24)
+    wrapped = textwrap.fill(headline, width=22)
     text_y = int(h * 0.72)
     draw.multiline_text((margin + 36, text_y), wrapped, fill=tpl["text"], font=title_font, spacing=8)
 
     if subheadline:
         draw.text((margin + 36, int(h * 0.84)), subheadline[:70], fill=accent, font=sub_font)
 
-    # CTA pill
+    # Benefit/availability badge and CTA pill give the exported asset a clear
+    # conversion hierarchy for feeds and stories.
+    badge_font = _load_font(int(min(w, h) * 0.018))
+    draw.rounded_rectangle([margin + 36, int(h * 0.67), margin + int(w * 0.29), int(h * 0.715)], radius=12, fill=accent)
+    draw.text((margin + 54, int(h * 0.682)), "NOW AVAILABLE", fill=tpl["card"], font=badge_font)
+
     cta_x1 = margin + 36
     cta_y1 = int(h * 0.885)
     cta_x2 = cta_x1 + int(w * 0.32)
-    cta_y2 = cta_y1 + int(h * 0.055)
+    cta_y2 = cta_y1 + int(h * 0.065)
     draw.rounded_rectangle([cta_x1, cta_y1, cta_x2, cta_y2], radius=12, fill=accent)
     draw.text((cta_x1 + 24, cta_y1 + 14), cta_text[:28], fill=tpl["card"], font=cta_font)
 

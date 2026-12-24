@@ -9,7 +9,7 @@ import { useToastStore } from '@/app/store'
 import { ImageCropModal } from '@/features/wizard/ImageCropModal'
 
 const STEPS = ['Product', 'Media', 'Audience', 'Budget', 'Tone', 'Review']
-const AGE_OPTIONS = ['18–24', '25–34', '35–44', '45–54', '55+']
+const AGE_OPTIONS = ['All age groups', '18–24', '25–34', '35–44', '45–54', '55+']
 const PLATFORM_OPTIONS = ['Instagram', 'Facebook', 'LinkedIn', 'X', 'Email', 'WhatsApp']
 const TONE_OPTIONS = [
   { value: 'professional', label: 'Professional — calm, authoritative, editorial' },
@@ -133,6 +133,12 @@ export default function WizardPage() {
 
   const toggleArrayItem = (arr: string[], value: string) =>
     arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value]
+
+  const toggleAgeGroup = (arr: string[], value: string) => {
+    if (value === 'All age groups') return arr.includes(value) ? [] : AGE_OPTIONS
+    const next = toggleArrayItem(arr.filter((v) => v !== 'All age groups'), value)
+    return next.length === AGE_OPTIONS.length - 1 ? AGE_OPTIONS : next
+  }
 
   const canAdvance = () => {
     if (step === 0) {
@@ -355,6 +361,7 @@ export default function WizardPage() {
               <h2 className="text-2xl font-semibold">3. Target Audience</h2>
               <div>
                 <p className="text-sm font-medium mb-2">Age Groups</p>
+                <p className="text-xs text-[var(--atelier-muted)] mb-3">Choose one or more segments, or include every age group.</p>
                 <div className="flex flex-wrap gap-2">
                   {AGE_OPTIONS.map((age) => (
                     <Chip
@@ -365,7 +372,7 @@ export default function WizardPage() {
                           ...d,
                           audience: {
                             ...d.audience,
-                            age_groups: toggleArrayItem(d.audience.age_groups, age),
+                            age_groups: toggleAgeGroup(d.audience.age_groups, age),
                           },
                         }))
                       }

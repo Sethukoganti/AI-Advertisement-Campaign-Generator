@@ -39,6 +39,7 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
   const [previewImages, setPreviewImages] = useState<{ product?: string; logo?: string }>({})
   const [logoColors, setLogoColors] = useState<string[]>([])
   const [accentOverride, setAccentOverride] = useState('')
+  const [marketingTreatment, setMarketingTreatment] = useState('launch')
   const assetKey = assetIds.join(',')
 
   const tpl = TEMPLATES.find((t) => t.id === templateId) || TEMPLATES[0]
@@ -172,11 +173,21 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
             ...logoColors.map((color) => ({ value: color, label: `Logo palette ${color}` })),
           ]}
         />
+        <Select
+          label="Marketing treatment"
+          value={marketingTreatment}
+          onChange={(e) => setMarketingTreatment(e.target.value)}
+          options={[
+            { value: 'launch', label: 'Launch: hero + clear CTA' },
+            { value: 'benefit', label: 'Benefit: proof-led callouts' },
+            { value: 'editorial', label: 'Editorial: premium story frame' },
+          ]}
+        />
         <Input label="Headline" value={headline} onChange={(e) => setHeadline(e.target.value)} />
         <Input label="Subheadline" value={subheadline} onChange={(e) => setSubheadline(e.target.value)} />
         <Input label="Call to Action" value={ctaText} onChange={(e) => setCtaText(e.target.value)} />
         <p className="text-xs text-[var(--atelier-muted)]">
-          Tip: Drag the product frame inside the preview to reposition it before exporting.
+          Build a marketing asset with a visual hierarchy: brand cue, hero product, benefit message, and conversion CTA. Drag the product frame to refine the composition.
         </p>
         <Button loading={exporting} onClick={handleExportPng}>
           <Download className="h-4 w-4" />
@@ -198,12 +209,14 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
           className={`relative w-full ${aspectClass} rounded-xl p-4 shadow-xl select-none overflow-hidden`}
           style={{ backgroundColor: tpl.bg }}
         >
+          <div className="absolute inset-0 opacity-20" style={{ background: `radial-gradient(circle at 80% 18%, ${accent}, transparent 35%)` }} />
           <div
             className="relative h-full w-full rounded-lg border-2 p-5 flex flex-col justify-between"
             style={{ backgroundColor: tpl.card, borderColor: accent, color: tpl.text }}
           >
-            <div className="text-[10px] uppercase tracking-widest opacity-70">
-              {previewImages.logo ? 'Brand' : 'Atelier Studio'}
+            <div className="relative z-10 flex items-center justify-between text-[10px] uppercase tracking-widest opacity-70">
+              <span>{previewImages.logo ? 'Brand campaign' : 'Atelier Studio'}</span>
+              <span className="rounded-full px-2 py-1 font-semibold" style={{ backgroundColor: accent, color: tpl.card }}>{marketingTreatment === 'benefit' ? 'Designed to convert' : marketingTreatment === 'editorial' ? 'The journal edit' : 'Now available'}</span>
             </div>
             {previewImages.logo && (
               <img
@@ -233,6 +246,7 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
             </div>
 
             <div className="mt-auto space-y-2 pt-24">
+              {marketingTreatment === 'benefit' && <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: accent }}>Made for the way you live</p>}
               <p className="font-editorial text-2xl font-bold leading-tight">{headline}</p>
               {subheadline && (
                 <p className="text-xs font-medium" style={{ color: accent }}>
@@ -240,7 +254,7 @@ export function PosterStudio({ defaultHeadline, defaultSubheadline, assetIds }: 
                 </p>
               )}
               <span
-                className="inline-block rounded-lg px-4 py-1.5 text-xs font-semibold"
+                className="inline-block rounded-lg px-5 py-2.5 text-sm font-semibold shadow-lg"
                 style={{ backgroundColor: accent, color: tpl.card }}
               >
                 {ctaText}

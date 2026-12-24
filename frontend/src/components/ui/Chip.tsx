@@ -8,7 +8,7 @@ export function Chip({ selected = false, className = '', children, ...props }: C
   return (
     <button
       type="button"
-      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium border transition-colors cursor-pointer ${
         selected
           ? 'bg-[var(--atelier-primary)] text-[var(--atelier-primary-ink)] border-[var(--atelier-primary)]'
           : 'bg-[var(--atelier-surface)] text-[var(--atelier-text)] border-[var(--atelier-border)] hover:border-[var(--atelier-primary)]'

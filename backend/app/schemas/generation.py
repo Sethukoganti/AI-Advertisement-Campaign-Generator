@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Dict, List, Literal, Optional
 
@@ -28,6 +30,17 @@ class StrategyOutput(BaseModel):
     personas: List[Persona] = Field(min_length=2, max_length=3)
     persona_strategies: Dict[str, str]
     channels: List[ChannelRecommendation] = Field(min_length=2)
+    promotional_strategies: List[str] = Field(default_factory=list, min_length=3)
+    creator_recommendations: List["CreatorRecommendation"] = Field(default_factory=list)
+
+
+class CreatorRecommendation(BaseModel):
+    creator_type: str
+    platform: str
+    audience_fit: str
+    discovery_query: str
+    collaboration_brief: str
+    success_metric: str
 
 
 class VariationAngle(BaseModel):
@@ -88,6 +101,8 @@ class VideoScript(BaseModel):
     title: str
     hook: str
     scenes: List[VideoScene] = Field(min_length=2)
+    generation_prompt: str = ""
+    audio_direction: str = ""
 
     @model_validator(mode="after")
     def enforce_target_duration(self) -> "VideoScript":
