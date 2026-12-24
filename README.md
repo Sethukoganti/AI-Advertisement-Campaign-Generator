@@ -36,7 +36,10 @@ Start the API in its own PowerShell window:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --reload
+sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe"
+-m uvicorn app.main:app --app-dir backend --reload
+
+kowshik-& "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend" --reload
 ```
 
 The API health check is at <http://localhost:8000/api/v1/health> and interactive OpenAPI docs are
@@ -85,25 +88,25 @@ not bulk-send email or messages.
 
 Audit of the 17 acceptance criteria against the implementation:
 
-| # | Feature | Result | Acceptance evidence |
-|---:|---|:---:|---|
-| 1 | Product input | PASS | Wizard captures name, category, description, features, price, USP, and website; `ProductBrief` validates and stores the brief. |
-| 2 | Uploads | PASS | Magic-byte validation, byte limit, image re-encoding without metadata, crop preview, extracted logo colors, and optional poster accent selection. |
-| 3 | Audience | PASS | Age-group choices plus custom interest/category/location fields; strategy schema requires 2-3 personas. |
-| 4 | Slogans | PASS | Copy schema requires at least 10 slogans; favorites are saved to campaign and brand memory. |
-| 5 | Descriptions | PASS | Short, medium, long, and promotional copy are generated and included in Studio and report. |
-| 6 | Variations | PASS | Copy schema requires at least 3 angles; Studio compares each angle side by side. |
-| 7 | Posters | PASS | Six themes, four aspect ratios, actual uploaded product/logo previews and renders, drag repositioning, real text layers, PNG export, and written visual concepts. |
-| 8 | Social | PASS | Instagram, Facebook, LinkedIn, and X drafts; platform-specific character validation, hashtag counts, counters, and phone/desktop feed previews. |
-| 9 | Email and WhatsApp | PASS | Subject options, plain-text and HTML email, WhatsApp drafts, and explicit click-to-share links; no bulk-send path. |
-| 10 | Video scripts | PASS | 15s, 30s, and 60s scripts are required; schema validation rejects scene totals that do not equal their target. |
-| 11 | Channels | PASS | Ranked channel recommendations include rationale and format, generated from objective, audience, and budget context. |
-| 12 | Calendar | PASS | Date-grid month and week views, drag-to-reschedule with saved changes, CSV export, and ICS export. |
-| 13 | Strategy | PASS | Per-persona strategy recommendations are generated and shown beside persona profiles. |
-| 14 | Budget | PASS | Python computes channel and phase allocations; sliders redistribute exact 100% totals; estimate ranges and assumptions are labelled. |
-| 15 | Tones | PASS | Brief-level tone plus independent tone selectors for creative sections and social, email, and WhatsApp regeneration. |
-| 16 | Preview | PASS | Poster compositor and phone/desktop platform mockups are shown before export/copy actions; report preview precedes PDF/ZIP downloads. |
-| 17 | Report | PASS | Complete report preview and PDF sections cover summary, audience, strategy, creatives, channels, calendar, budget, risks, and KPIs; ZIP includes all campaign assets. |
+|   # | Feature            | Result | Acceptance evidence                                                                                                                                                   |
+| --: | ------------------ | :----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|   1 | Product input      |  PASS  | Wizard captures name, category, description, features, price, USP, and website; `ProductBrief` validates and stores the brief.                                        |
+|   2 | Uploads            |  PASS  | Magic-byte validation, byte limit, image re-encoding without metadata, crop preview, extracted logo colors, and optional poster accent selection.                     |
+|   3 | Audience           |  PASS  | Age-group choices plus custom interest/category/location fields; strategy schema requires 2-3 personas.                                                               |
+|   4 | Slogans            |  PASS  | Copy schema requires at least 10 slogans; favorites are saved to campaign and brand memory.                                                                           |
+|   5 | Descriptions       |  PASS  | Short, medium, long, and promotional copy are generated and included in Studio and report.                                                                            |
+|   6 | Variations         |  PASS  | Copy schema requires at least 3 angles; Studio compares each angle side by side.                                                                                      |
+|   7 | Posters            |  PASS  | Six themes, four aspect ratios, actual uploaded product/logo previews and renders, drag repositioning, real text layers, PNG export, and written visual concepts.     |
+|   8 | Social             |  PASS  | Instagram, Facebook, LinkedIn, and X drafts; platform-specific character validation, hashtag counts, counters, and phone/desktop feed previews.                       |
+|   9 | Email and WhatsApp |  PASS  | Subject options, plain-text and HTML email, WhatsApp drafts, and explicit click-to-share links; no bulk-send path.                                                    |
+|  10 | Video scripts      |  PASS  | 15s, 30s, and 60s scripts are required; schema validation rejects scene totals that do not equal their target.                                                        |
+|  11 | Channels           |  PASS  | Ranked channel recommendations include rationale and format, generated from objective, audience, and budget context.                                                  |
+|  12 | Calendar           |  PASS  | Date-grid month and week views, drag-to-reschedule with saved changes, CSV export, and ICS export.                                                                    |
+|  13 | Strategy           |  PASS  | Per-persona strategy recommendations are generated and shown beside persona profiles.                                                                                 |
+|  14 | Budget             |  PASS  | Python computes channel and phase allocations; sliders redistribute exact 100% totals; estimate ranges and assumptions are labelled.                                  |
+|  15 | Tones              |  PASS  | Brief-level tone plus independent tone selectors for creative sections and social, email, and WhatsApp regeneration.                                                  |
+|  16 | Preview            |  PASS  | Poster compositor and phone/desktop platform mockups are shown before export/copy actions; report preview precedes PDF/ZIP downloads.                                 |
+|  17 | Report             |  PASS  | Complete report preview and PDF sections cover summary, audience, strategy, creatives, channels, calendar, budget, risks, and KPIs; ZIP includes all campaign assets. |
 
 ### Key automated checks
 
