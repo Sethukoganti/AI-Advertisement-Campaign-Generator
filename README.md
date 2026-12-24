@@ -36,8 +36,7 @@ Start the API in its own PowerShell window:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
-sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe"
--m uvicorn app.main:app --app-dir backend --reload
+sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --reload
 
 kowshik-& "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend" --reload
 ```
