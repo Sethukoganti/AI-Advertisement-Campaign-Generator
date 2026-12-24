@@ -38,7 +38,7 @@ Start the API in its own PowerShell window:
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --reload
 
-kowshik-& "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir "C:\Users\User\OneDrive\Documents\GitHub\AI-Advertisement-Campaign-Generator\backend" --reload
+kowshik-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 ```
 
 The API health check is at <http://localhost:8000/api/v1/health> and interactive OpenAPI docs are
