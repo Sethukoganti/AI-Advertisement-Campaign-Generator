@@ -1,13 +1,19 @@
 # Python virtual environments
-.venv/
 venv/
-env/
+.venv/
+backend/venv/
 backend/.venv/
-frontend/.venv/
 
 # Python cache
 __pycache__/
 *.pyc
+*.pyo
 
-# Local VS Code settings
+# Node dependencies
+node_modules/
+
+# Local environment files
+.env
+
+# VS Code local settings
 .vscode/settings.json
