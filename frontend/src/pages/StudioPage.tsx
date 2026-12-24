@@ -20,6 +20,7 @@ import { PosterStudio } from '@/features/posters/PosterStudio'
 import { EmailAndWhatsApp, SocialMockups, SocialPostItem } from '@/features/previews/SocialAndMessaging'
 import { CalendarEventItem, CalendarStudio } from '@/features/calendar/CalendarStudio'
 import { BudgetPlan, BudgetStudio } from '@/features/budget/BudgetStudio'
+import { PerformanceStudio } from '@/features/performance/PerformanceStudio'
 
 const STUDIO_TABS = [
   { id: 'strategy', label: 'Strategy' },
@@ -31,6 +32,7 @@ const STUDIO_TABS = [
   { id: 'channels', label: 'Channels' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'budget', label: 'Budget' },
+  { id: 'performance', label: 'Performance' },
   { id: 'report', label: 'Report' },
 ]
 
@@ -75,6 +77,7 @@ interface CampaignDetail {
   status: string
   brief: {
     product: { name: string; category: string; usp: string }
+    objective_budget: { currency: string }
     asset_ids: string[]
     tone_language: { tone: string; language: string }
   }
@@ -525,6 +528,10 @@ export default function StudioPage() {
                   })
                 }
               />
+            )}
+
+            {activeTab === 'performance' && (
+              <PerformanceStudio campaignId={campaign.id} currency={campaign.brief.objective_budget.currency} />
             )}
 
             {activeTab === 'report' && (

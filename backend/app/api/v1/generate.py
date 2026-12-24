@@ -45,6 +45,16 @@ async def start_campaign_generation(
     if not campaign:
         raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
 
+    active_job = await db["generation_jobs"].find_one(
+        {
+            "user_id": current_user["_id"],
+            "campaign_id": c_oid,
+            "status": {"$in": ["queued", "running"]},
+        }
+    )
+    if active_job:
+        return _to_job_response(active_job)
+
     now = datetime.now(timezone.utc)
     job_doc = {
         "user_id": current_user["_id"],
@@ -118,6 +128,12 @@ async def retry_failed_job(
     job = await db["generation_jobs"].find_one({"_id": j_oid, "user_id": current_user["_id"]})
     if not job:
         raise AppError("NOT_FOUND", "Job not found", status_code=404)
+    if job["status"] != "failed":
+        raise AppError(
+            "INVALID_JOB_STATE",
+            "Only failed generation jobs can be retried",
+            status_code=409,
+        )
 
     steps = job["steps"]
     for s in steps:

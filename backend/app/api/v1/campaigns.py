@@ -16,6 +16,7 @@ from app.schemas.campaign import (
     CampaignResponse,
     CampaignUpdateRequest,
 )
+from app.schemas.performance import PerformanceMetricCreate, PerformanceMetricResponse
 from app.services.budget_engine import compute_budget_plan
 from app.workers.pipeline_runner import get_faiss_store
 
@@ -33,6 +34,26 @@ def _to_campaign_response(doc: dict) -> CampaignResponse:
         outputs=doc.get("outputs", {}),
         created_at=doc["created_at"],
         updated_at=doc["updated_at"],
+    )
+
+
+def _to_metric_response(doc: dict) -> PerformanceMetricResponse:
+    impressions = doc["impressions"]
+    clicks = doc["clicks"]
+    spend = doc["spend"]
+    return PerformanceMetricResponse(
+        id=str(doc["_id"]),
+        platform=doc["platform"],
+        variant=doc["variant"],
+        recorded_on=doc["recorded_on"],
+        spend=spend,
+        impressions=impressions,
+        clicks=clicks,
+        conversions=doc["conversions"],
+        revenue=doc["revenue"],
+        ctr=round(clicks / impressions * 100, 2) if impressions else None,
+        conversion_rate=round(doc["conversions"] / clicks * 100, 2) if clicks else None,
+        roas=round(doc["revenue"] / spend, 2) if spend else None,
     )
 
 
@@ -170,6 +191,74 @@ async def delete_campaign(
     if res.deleted_count == 0:
         raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
     await db["content_versions"].delete_many({"campaign_id": oid, "user_id": current_user["_id"]})
+    await db["campaign_metrics"].delete_many({"campaign_id": oid, "user_id": current_user["_id"]})
+
+
+@router.get("/{campaign_id}/performance", response_model=List[PerformanceMetricResponse])
+async def list_performance_metrics(
+    campaign_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> List[PerformanceMetricResponse]:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    campaign = await db["campaigns"].find_one({"_id": oid, "user_id": current_user["_id"]})
+    if not campaign:
+        raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
+    docs = (
+        await db["campaign_metrics"]
+        .find({"campaign_id": oid, "user_id": current_user["_id"]})
+        .sort("recorded_on", DESCENDING)
+        .limit(200)
+        .to_list(length=200)
+    )
+    return [_to_metric_response(doc) for doc in docs]
+
+
+@router.post(
+    "/{campaign_id}/performance",
+    response_model=PerformanceMetricResponse,
+    status_code=201,
+)
+async def create_performance_metric(
+    campaign_id: str,
+    payload: PerformanceMetricCreate,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> PerformanceMetricResponse:
+    oid = parse_object_id(campaign_id, "campaign_id")
+    campaign = await db["campaigns"].find_one({"_id": oid, "user_id": current_user["_id"]})
+    if not campaign:
+        raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
+
+    metric = {
+        **payload.model_dump(),
+        "user_id": current_user["_id"],
+        "campaign_id": oid,
+        "created_at": datetime.now(timezone.utc),
+    }
+    result = await db["campaign_metrics"].insert_one(metric)
+    metric["_id"] = result.inserted_id
+    return _to_metric_response(metric)
+
+
+@router.delete("/{campaign_id}/performance/{metric_id}", status_code=204)
+async def delete_performance_metric(
+    campaign_id: str,
+    metric_id: str,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> None:
+    campaign_oid = parse_object_id(campaign_id, "campaign_id")
+    metric_oid = parse_object_id(metric_id, "metric_id")
+    result = await db["campaign_metrics"].delete_one(
+        {
+            "_id": metric_oid,
+            "campaign_id": campaign_oid,
+            "user_id": current_user["_id"],
+        }
+    )
+    if result.deleted_count == 0:
+        raise AppError("NOT_FOUND", "Performance record not found", status_code=404)
 
 
 class BudgetRecalcRequest(BaseModel):

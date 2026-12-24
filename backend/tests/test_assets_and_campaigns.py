@@ -116,3 +116,74 @@ async def test_campaign_crud_and_isolation(client: AsyncClient) -> None:
         headers={"Authorization": f"Bearer {token_b}"},
     )
     assert other.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_campaign_performance_records_are_validated_and_user_scoped(
+    client: AsyncClient,
+) -> None:
+    token_a = await _register_user(client, "metrics-a@example.com")
+    token_b = await _register_user(client, "metrics-b@example.com")
+    created = await client.post(
+        "/api/v1/campaigns/",
+        headers={"Authorization": f"Bearer {token_a}"},
+        json={
+            "brief": {
+                "product": {
+                    "name": "Kora Pour-Over",
+                    "category": "Homeware",
+                    "description": "A carefully made ceramic coffee dripper.",
+                }
+            }
+        },
+    )
+    assert created.status_code == 201
+    campaign_id = created.json()["id"]
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+    payload = {
+        "platform": "Instagram",
+        "variant": "A",
+        "recorded_on": "2026-12-23",
+        "spend": 100,
+        "impressions": 1000,
+        "clicks": 50,
+        "conversions": 5,
+        "revenue": 500,
+    }
+
+    invalid = await client.post(
+        f"/api/v1/campaigns/{campaign_id}/performance",
+        headers=headers_a,
+        json={**payload, "clicks": 1001},
+    )
+    assert invalid.status_code == 422
+
+    saved = await client.post(
+        f"/api/v1/campaigns/{campaign_id}/performance",
+        headers=headers_a,
+        json=payload,
+    )
+    assert saved.status_code == 201
+    metric = saved.json()
+    assert metric["ctr"] == 5.0
+    assert metric["conversion_rate"] == 10.0
+    assert metric["roas"] == 5.0
+
+    listed = await client.get(
+        f"/api/v1/campaigns/{campaign_id}/performance",
+        headers=headers_a,
+    )
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+
+    hidden = await client.get(
+        f"/api/v1/campaigns/{campaign_id}/performance",
+        headers=headers_b,
+    )
+    assert hidden.status_code == 404
+    cannot_delete = await client.delete(
+        f"/api/v1/campaigns/{campaign_id}/performance/{metric['id']}",
+        headers=headers_b,
+    )
+    assert cannot_delete.status_code == 404

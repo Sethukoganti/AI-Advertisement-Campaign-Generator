@@ -40,6 +40,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         [("campaign_id", ASCENDING), ("section", ASCENDING), ("item_id", ASCENDING), ("version_number", DESCENDING)]
     )
     await db["generation_jobs"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("created_at", DESCENDING)])
+    await db["campaign_metrics"].create_index(
+        [("user_id", ASCENDING), ("campaign_id", ASCENDING), ("recorded_on", DESCENDING)]
+    )
     await db["knowledge_chunks"].create_index([("faiss_id", ASCENDING)], unique=True)
     await db["knowledge_chunks"].create_index([("scope", ASCENDING), ("user_id", ASCENDING)])
 
