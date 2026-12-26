@@ -7,8 +7,19 @@ from bson import ObjectId
 from httpx import ASGITransport, AsyncClient
 from pymongo.errors import DuplicateKeyError
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.main import create_app
+
+
+@pytest.fixture(autouse=True)
+def force_mock_providers(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("TEXT_PROVIDER", "mock")
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "mock")
+    monkeypatch.setenv("IMAGE_PROVIDER", "mock")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 class _InsertOneResult:

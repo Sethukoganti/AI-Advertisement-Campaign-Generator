@@ -24,6 +24,10 @@ class ImageProvider(ABC):
         prompt: str,
         width: int,
         height: int,
+        *,
+        aspect_ratio: Optional[str] = None,
+        style: Optional[str] = None,
+        reference_images: Optional[List[bytes]] = None,
     ) -> Optional[bytes]:
         """Return background PNG/JPEG bytes, or None to use template compositor."""
 

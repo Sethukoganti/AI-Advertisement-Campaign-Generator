@@ -17,3 +17,10 @@ class AssetResponse(BaseModel):
     dominant_colors: List[str]
     url: str
     created_at: datetime
+    is_mock: bool = False
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    prompt: Optional[str] = None
+    style: Optional[str] = None
+    aspect_ratio: Optional[str] = None
+    warning: Optional[str] = None

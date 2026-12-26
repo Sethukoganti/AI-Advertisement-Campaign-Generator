@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "text-embedding-004"
     gemini_image_model: str = ""
 
+    hf_token: str = ""
+    hf_image_model: str = "black-forest-labs/FLUX.1-schnell"
+
     @property
     def app_name(self) -> str:
         return _load_brand_config().get("appName", "Atelier")

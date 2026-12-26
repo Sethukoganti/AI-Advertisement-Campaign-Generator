@@ -427,6 +427,15 @@ def build_campaign_zip(
             kind = _archive_filename(asset.get("kind", "asset"))
             zf.write(path, f"assets/{kind}_{asset_id}_{filename}")
 
+        asset_path_by_id = {
+            str(asset.get("id")): Path(asset.get("storage_path", ""))
+            for asset in assets
+            if asset.get("id") and asset.get("storage_path")
+        }
+        latest_ai_bg = next(
+            (Path(asset.get("storage_path", "")) for asset in assets if asset.get("kind") == "ai_bg" and asset.get("storage_path")),
+            None,
+        )
         posters = outputs.get("posters") or [
             {
                 "id": "poster-1",
@@ -435,6 +444,7 @@ def build_campaign_zip(
                 "headline": (outputs.get("slogans") or [product_name])[0],
                 "subheadline": product.get("usp", ""),
                 "cta_text": "Shop Now",
+                "background_asset_id": None,
             }
         ]
         for index, poster in enumerate(posters, start=1):
@@ -446,6 +456,10 @@ def build_campaign_zip(
             aspect_ratio = poster.get("aspect_ratio", "1:1")
             if aspect_ratio not in ASPECT_SIZES:
                 aspect_ratio = "1:1"
+            bg_id = poster.get("background_asset_id")
+            bg_path = asset_path_by_id.get(str(bg_id)) if bg_id else None
+            if bg_path is None and poster.get("image_source") == "ai_generated":
+                bg_path = latest_ai_bg
             poster_png = render_poster_png(
                 template_id=template_id,
                 aspect_ratio=aspect_ratio,
@@ -454,9 +468,11 @@ def build_campaign_zip(
                 cta_text=poster.get("cta_text") or "Shop Now",
                 product_image_path=product_image_path,
                 logo_image_path=logo_image_path,
+                background_image_path=bg_path if bg_path and bg_path.is_file() else None,
+                show_product_overlay=bool(poster.get("show_product_overlay", True)),
                 accent_override=poster.get("accent_override"),
                 product_offset_x=poster.get("product_offset_x", 0.5),
-                product_offset_y=poster.get("product_offset_y", 0.48),
+                product_offset_y=poster.get("product_offset_y", 0.36),
             )
             poster_id = _archive_filename(poster.get("id", f"poster-{index}"))
             zf.writestr(f"posters/{index:02d}_{poster_id}.png", poster_png)

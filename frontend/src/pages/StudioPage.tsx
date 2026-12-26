@@ -76,8 +76,26 @@ interface CampaignDetail {
   title: string
   status: string
   brief: {
-    product: { name: string; category: string; usp: string }
-    objective_budget: { currency: string }
+    product: {
+      name: string
+      category: string
+      description?: string
+      features?: string[]
+      price?: string | null
+      usp: string
+      website?: string | null
+    }
+    audience?: {
+      age_groups?: string[]
+      interests?: string[]
+      customer_categories?: string[]
+      location?: string
+    }
+    objective_budget: {
+      objective?: string
+      platforms?: string[]
+      currency: string
+    }
     asset_ids: string[]
     tone_language: { tone: string; language: string }
   }
@@ -441,9 +459,14 @@ export default function StudioPage() {
             {activeTab === 'posters' && (
               <div className="space-y-6">
                 <PosterStudio
+                  campaignId={campaign.id}
                   defaultHeadline={out.slogans?.[0] || campaign.brief.product.name}
                   defaultSubheadline={campaign.brief.product.usp || campaign.brief.product.category}
                   assetIds={campaign.brief.asset_ids || []}
+                  brief={campaign.brief}
+                  onPosterSaved={() => {
+                    queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+                  }}
                 />
                 <Card elevated className="p-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">

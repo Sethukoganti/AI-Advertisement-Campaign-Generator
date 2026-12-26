@@ -1,8 +1,12 @@
 import hashlib
+import io
 import math
 import re
+import textwrap
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Type, TypeVar
 
+from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
 
 from app.providers.base import EmbeddingProvider, ImageProvider, TextProvider
@@ -319,15 +323,120 @@ class MockTextProvider(TextProvider):
 
 
 class MockImageProvider(ImageProvider):
-    """Returns None so the free Pillow template compositor handles poster rendering."""
+    """Returns None for background auto-compositing, and provides clearly labeled mock preview PNGs."""
 
     async def generate_background(
         self,
         prompt: str,
         width: int,
         height: int,
+        *,
+        aspect_ratio: Optional[str] = None,
+        style: Optional[str] = None,
+        reference_images: Optional[List[bytes]] = None,
     ) -> Optional[bytes]:
         return None
+
+    async def generate_mock_preview(
+        self,
+        prompt: str,
+        width: int,
+        height: int,
+        *,
+        style: Optional[str] = None,
+        reference_images: Optional[List[bytes]] = None,
+    ) -> bytes:
+        """Render a stylized, clearly watermarked mock preview PNG for zero-key local mode."""
+        palettes = {
+            "editorial_studio": ((246, 241, 231), (123, 45, 38), (28, 26, 23)),
+            "minimalist_plinth": ((239, 236, 230), (176, 141, 87), (26, 24, 21)),
+            "warm_lifestyle": ((245, 234, 219), (168, 92, 58), (44, 30, 22)),
+            "dramatic_luxury": ((18, 16, 14), (212, 175, 106), (243, 237, 224)),
+            "botanical_natural": ((228, 236, 224), (79, 109, 82), (27, 38, 28)),
+            "bold_commercial": ((26, 24, 21), (224, 159, 62), (255, 255, 255)),
+        }
+        base_color, accent_color, text_color = palettes.get(
+            (style or "").lower(), palettes["editorial_studio"]
+        )
+
+        # Render smoothly at max 1080px on the longest side for fast local response
+        scale = min(1.0, 1080.0 / max(width, height, 1))
+        w = max(320, int(width * scale))
+        h = max(320, int(height * scale))
+
+        img = Image.new("RGBA", (w, h), base_color + (255,))
+        draw = ImageDraw.Draw(img)
+
+        # Soft architectural gradient & studio shapes
+        for y in range(0, h, 4):
+            t = y / max(h - 1, 1)
+            r = int(base_color[0] * (1 - 0.14 * t) + accent_color[0] * (0.14 * t))
+            g = int(base_color[1] * (1 - 0.14 * t) + accent_color[1] * (0.14 * t))
+            b = int(base_color[2] * (1 - 0.14 * t) + accent_color[2] * (0.14 * t))
+            draw.rectangle([0, y, w, y + 4], fill=(r, g, b, 255))
+
+        draw.ellipse([int(w * 0.52), int(-h * 0.18), int(w * 1.18), int(h * 0.54)], fill=accent_color + (48,))
+        draw.ellipse([int(-w * 0.22), int(h * 0.45), int(w * 0.48), int(h * 1.08)], fill=accent_color + (36,))
+        # Subtle plinth shelf
+        draw.rounded_rectangle(
+            [int(w * 0.18), int(h * 0.58), int(w * 0.82), int(h * 0.64)],
+            radius=16,
+            fill=accent_color + (65,),
+        )
+
+        # Optionally blend the first reference image subtly on the studio plinth
+        if reference_images:
+            try:
+                with Image.open(io.BytesIO(reference_images[0])) as ref:
+                    ref_rgba = ref.convert("RGBA")
+                    ref_rgba.thumbnail((int(w * 0.48), int(h * 0.40)), Image.Resampling.LANCZOS)
+                    rx = (w - ref_rgba.width) // 2
+                    ry = int(h * 0.58) - ref_rgba.height
+                    img.alpha_composite(ref_rgba, (max(0, rx), max(0, ry)))
+            except Exception:
+                pass
+
+        # Load font with safe fallback
+        def _font(sz: int) -> ImageFont.ImageFont:
+            for path in (
+                "C:/Windows/Fonts/arialbd.ttf",
+                "C:/Windows/Fonts/georgia.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            ):
+                if Path(path).exists():
+                    try:
+                        return ImageFont.truetype(path, sz)
+                    except Exception:
+                        pass
+            return ImageFont.load_default()
+
+        # Clear MOCK PREVIEW watermark pill
+        badge_font = _font(max(14, int(min(w, h) * 0.024)))
+        badge_text = "MOCK PREVIEW  •  NOT AI GENERATED"
+        bw = int(min(w * 0.82, max(280, len(badge_text) * min(w, h) * 0.0155)))
+        bh = max(32, int(min(w, h) * 0.056))
+        bx1 = (w - bw) // 2
+        by1 = int(h * 0.06)
+        draw.rounded_rectangle([bx1, by1, bx1 + bw, by1 + bh], radius=bh // 2, fill=accent_color + (235,))
+        bbox = draw.textbbox((0, 0), badge_text, font=badge_font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+        draw.text((bx1 + (bw - tw) // 2, by1 + (bh - th) // 2 - 2), badge_text, fill=(255, 252, 245, 255), font=badge_font)
+
+        # Short prompt snippet at mid-bottom
+        note_font = _font(max(12, int(min(w, h) * 0.019)))
+        snippet = textwrap.shorten(prompt.replace("\n", " ").strip(), width=92, placeholder="…")
+        wrapped = textwrap.fill(snippet, width=38)
+        draw.multiline_text(
+            (int(w * 0.08), int(h * 0.67)),
+            f"Style: {(style or 'editorial_studio').replace('_', ' ').title()}\n{wrapped}",
+            fill=text_color + (165,),
+            font=note_font,
+            spacing=6,
+        )
+
+        out = io.BytesIO()
+        img.convert("RGB").save(out, format="PNG", optimize=True)
+        return out.getvalue()
 
 
 class MockEmbeddingProvider(EmbeddingProvider):

@@ -1,16 +1,19 @@
 import asyncio
 from datetime import datetime, timezone
+from typing import List, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.deps import get_current_user, parse_object_id, rate_limit
+from app.api.v1.assets import generate_and_save_campaign_image
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import decode_access_token
 from app.providers.factory import get_text_provider
+from app.schemas.asset import AssetResponse
 from app.schemas.generation import CopyOutput, GenerationJobResponse, JobStepState, ToneType
 from app.workers.pipeline_runner import (
     PIPELINE_STEPS,
@@ -147,6 +150,35 @@ async def retry_failed_job(
     asyncio.create_task(run_generation_pipeline(db, j_oid))
     updated = await db["generation_jobs"].find_one({"_id": j_oid})
     return _to_job_response(updated)
+
+
+class CampaignImageGenerateRequest(BaseModel):
+    prompt: str = Field(min_length=3, max_length=2000)
+    style: str = Field(default="editorial_studio", max_length=60)
+    aspect_ratio: Literal["1:1", "4:5", "9:16", "16:9"] = "1:1"
+    reference_asset_ids: List[str] = Field(default_factory=list, max_length=3)
+
+
+@router.post(
+    "/campaigns/{campaign_id}/image",
+    response_model=AssetResponse,
+    status_code=201,
+)
+async def generate_campaign_image(
+    campaign_id: str,
+    payload: CampaignImageGenerateRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> AssetResponse:
+    return await generate_and_save_campaign_image(
+        db=db,
+        current_user=current_user,
+        campaign_id=campaign_id,
+        prompt=payload.prompt,
+        style=payload.style,
+        aspect_ratio=payload.aspect_ratio,
+        reference_asset_ids=payload.reference_asset_ids,
+    )
 
 
 class RegenerateItemRequest(BaseModel):
