@@ -35,6 +35,9 @@ MongoDB defaults to the local service. Keep `TEXT_PROVIDER=mock` and
 Start the API in its own PowerShell window:
 
 ```powershell
+backend--.\.venv\Scripts\Activate.ps1
+python main.py
+
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --reload
 
@@ -57,11 +60,35 @@ npm run dev --prefix frontend
 Open <http://localhost:5173>. Vite proxies `/api` requests to the local API. Registering a new
 account creates a private seeded demo campaign.
 
-### Optional Gemini provider
+### Optional AI Providers (Gemini, Groq, Hugging Face)
 
-Set `TEXT_PROVIDER=gemini` and/or `EMBEDDING_PROVIDER=gemini` in `backend\.env`, then set
-`GEMINI_API_KEY`. Image generation is optional; the local Pillow compositor always draws the
-headline and CTA as real text and uses the selected poster theme.
+- Set `TEXT_PROVIDER=gemini` or `TEXT_PROVIDER=groq` (with `TEXT_FALLBACK_PROVIDER=gemini` or `groq`) in `backend\.env`, along with `GEMINI_API_KEY` and/or `GROQ_API_KEY`.
+- Supported Groq default model: `llama-3.3-70b-versatile` (configurable via `GROQ_TEXT_MODEL`).
+- Image generation is optional (`IMAGE_PROVIDER=huggingface` or `gemini`); the local Pillow compositor always draws the headline and CTA as real text and uses the selected poster theme.
+
+### Creative Tools, Intelligence, Assistant & Observability
+
+- **AI Background Removal**: `POST /api/v1/assets/remove-background` (local `rembg` + `onnxruntime`, transparent/solid/custom PNG, before/after slider in Poster Studio).
+- **QR Code Generation**: `POST /api/v1/assets/qr-code` (PNG & SVG export, UTM parameters, logo embedding, contrast/readability check, Poster Studio placement).
+- **AI Voiceover Studio**: `POST /api/v1/assets/voiceover` & `GET /api/v1/assets/voiceover/voices` (Edge TTS neural voices with speed/pitch controls and MP3/WAV export).
+- **Multilingual Localization**: 15 languages (including Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Urdu, French, Spanish, German, Arabic) with RTL support for Arabic/Urdu and Unicode PDF/poster rendering.
+- **Festival Campaign Generator**: Verified calendar dates + user-confirmed dates for lunar/custom occasions.
+- **Ad Quality Analyzer**: 10-dimension heuristic scoring, radar chart, and approval-gated AI improvements.
+- **Competitor Analysis**: SSRF-protected public URL import, SWOT, and comparison table.
+- **A/B Testing Lab**: Real/CSV-imported metrics, zero-safe KPIs (CTR, CPC, CPM, CPA, ROAS, ROI), and two-proportion z-test significance.
+- **Conversational AI Assistant**: Campaign-aware streaming sidebar with MongoDB history and confirmation-gated tool execution.
+- **Langfuse & Prometheus/Grafana**: Set `LANGFUSE_ENABLED=true` with keys for tracing; Prometheus scrapes `/metrics` and Grafana provisions **Atelier AI Campaign Studio — System Observability**.
+
+### Docker Compose & Monitoring Stack
+
+```powershell
+docker compose up -d --build
+```
+
+- Frontend (dev): <http://localhost:5173>
+- Backend API & Swagger: <http://localhost:8000/api/v1/docs>
+- Prometheus (localhost-bound): <http://127.0.0.1:9090>
+- Grafana (localhost-bound): <http://127.0.0.1:3000> (default user `admin`, password from `GRAFANA_ADMIN_PASSWORD`)
 
 ## Verification
 

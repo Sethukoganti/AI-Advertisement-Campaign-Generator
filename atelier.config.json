@@ -2,5 +2,21 @@
   "appName": "Atelier",
   "tagline": "AI Campaign Studio",
   "defaultCurrency": "INR",
-  "supportedLanguages": ["English", "Hindi", "Spanish", "French", "German"]
+  "supportedLanguages": [
+    "English",
+    "Telugu",
+    "Hindi",
+    "Tamil",
+    "Kannada",
+    "Malayalam",
+    "Marathi",
+    "Bengali",
+    "Gujarati",
+    "Punjabi",
+    "Urdu",
+    "French",
+    "Spanish",
+    "German",
+    "Arabic"
+  ]
 }
