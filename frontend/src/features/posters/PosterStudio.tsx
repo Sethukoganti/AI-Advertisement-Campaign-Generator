@@ -67,6 +67,8 @@ interface PosterStudioProps {
   assetIds: string[]
   brief?: PosterBriefContext
   onPosterSaved?: () => void
+  externalProductAssetId?: string | null
+  externalQrAssetId?: string | null
 }
 
 interface AssetMetadata {
@@ -131,6 +133,8 @@ export function PosterStudio({
   assetIds,
   brief,
   onPosterSaved,
+  externalProductAssetId,
+  externalQrAssetId,
 }: PosterStudioProps) {
   const token = useAuthStore((s) => s.token)
   const pushToast = useToastStore((s) => s.push)
@@ -147,6 +151,11 @@ export function PosterStudio({
   const [previewImages, setPreviewImages] = useState<{ product?: string; logo?: string }>({})
   const [productAssetId, setProductAssetId] = useState<string | null>(null)
   const [logoAssetId, setLogoAssetId] = useState<string | null>(null)
+  const [qrAssetId, setQrAssetId] = useState<string | null>(null)
+  const [qrPreviewUrl, setQrPreviewUrl] = useState<string | null>(null)
+  const [qrSizePct, setQrSizePct] = useState(0.16)
+  const [qrOffsetX, setQrOffsetX] = useState(0.86)
+  const [qrOffsetY, setQrOffsetY] = useState(0.84)
   const [logoColors, setLogoColors] = useState<string[]>([])
   const [accentOverride, setAccentOverride] = useState('')
   const [marketingTreatment, setMarketingTreatment] = useState('launch')
@@ -263,6 +272,48 @@ export function PosterStudio({
       objectUrls.forEach((url) => URL.revokeObjectURL(url))
     }
   }, [assetKey, fetchAssetBlobUrl, pushToast])
+
+  useEffect(() => {
+    if (!externalProductAssetId) return
+    let active = true
+    let objUrl: string | null = null
+    fetchAssetBlobUrl(externalProductAssetId)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        objUrl = url
+        setProductAssetId(externalProductAssetId)
+        setPreviewImages((prev) => ({ ...prev, product: url }))
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      if (objUrl) URL.revokeObjectURL(objUrl)
+    }
+  }, [externalProductAssetId, fetchAssetBlobUrl])
+
+  useEffect(() => {
+    if (!externalQrAssetId) return
+    let active = true
+    let objUrl: string | null = null
+    fetchAssetBlobUrl(externalQrAssetId)
+      .then((url) => {
+        if (!active) {
+          URL.revokeObjectURL(url)
+          return
+        }
+        objUrl = url
+        setQrAssetId(externalQrAssetId)
+        setQrPreviewUrl(url)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      if (objUrl) URL.revokeObjectURL(objUrl)
+    }
+  }, [externalQrAssetId, fetchAssetBlobUrl])
 
   // Load previously generated AI images for this campaign
   useEffect(() => {
@@ -428,10 +479,14 @@ export function PosterStudio({
           product_asset_id: productAssetId,
           logo_asset_id: logoAssetId,
           background_asset_id: imageSource === 'ai_generated' ? selectedAiAssetId : null,
+          qr_asset_id: qrAssetId,
           show_product_overlay: showProductOverlay,
           accent_override: accentOverride || null,
           product_offset_x: pos.x,
           product_offset_y: pos.y,
+          qr_offset_x: qrOffsetX,
+          qr_offset_y: qrOffsetY,
+          qr_size_pct: qrSizePct,
         }),
       })
       if (!res.ok) {
@@ -813,6 +868,61 @@ export function PosterStudio({
           <Input label="Headline" value={headline} onChange={(e) => setHeadline(e.target.value)} />
           <Input label="Subheadline" value={subheadline} onChange={(e) => setSubheadline(e.target.value)} />
           <Input label="Call to Action" value={ctaText} onChange={(e) => setCtaText(e.target.value)} />
+          {qrAssetId && (
+            <div className="rounded-xl border border-[var(--atelier-border)] bg-[var(--atelier-bg)] p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">QR Code Overlay Active</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQrAssetId(null)
+                    setQrPreviewUrl(null)
+                  }}
+                  className="text-red-500 hover:underline cursor-pointer"
+                >
+                  Remove QR
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="space-y-1">
+                  <span className="text-[var(--atelier-muted)]">Size ({Math.round(qrSizePct * 100)}%)</span>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={0.26}
+                    step={0.02}
+                    value={qrSizePct}
+                    onChange={(e) => setQrSizePct(Number(e.target.value))}
+                    className="w-full accent-[var(--atelier-primary)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[var(--atelier-muted)]">X ({Math.round(qrOffsetX * 100)}%)</span>
+                  <input
+                    type="range"
+                    min={0.15}
+                    max={0.9}
+                    step={0.05}
+                    value={qrOffsetX}
+                    onChange={(e) => setQrOffsetX(Number(e.target.value))}
+                    className="w-full accent-[var(--atelier-primary)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[var(--atelier-muted)]">Y ({Math.round(qrOffsetY * 100)}%)</span>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={0.9}
+                    step={0.05}
+                    value={qrOffsetY}
+                    onChange={(e) => setQrOffsetY(Number(e.target.value))}
+                    className="w-full accent-[var(--atelier-primary)]"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
           <p className="text-xs text-[var(--atelier-muted)]">
             Build a marketing asset with a clear visual hierarchy: brand cue, hero product, benefit message, and conversion CTA. Drag the product frame inside the middle zone to refine placement without overlapping the headline.
           </p>
@@ -960,6 +1070,20 @@ export function PosterStudio({
                   </span>
                 </div>
               </div>
+
+              {qrPreviewUrl && (
+                <img
+                  src={qrPreviewUrl}
+                  alt="Poster QR Code"
+                  className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded bg-white/90 p-1 shadow-md"
+                  style={{
+                    left: `${qrOffsetX * 100}%`,
+                    top: `${qrOffsetY * 100}%`,
+                    width: `${qrSizePct * 100}%`,
+                    height: 'auto',
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>

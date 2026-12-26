@@ -478,3 +478,84 @@ def build_campaign_zip(
             zf.writestr(f"posters/{index:02d}_{poster_id}.png", poster_png)
 
     return buf.getvalue()
+
+
+def build_translation_pdf(campaign: dict, translation: dict) -> bytes:
+    buf = io.BytesIO()
+    font_name = _register_unicode_font()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=36,
+        rightMargin=36,
+        topMargin=36,
+        bottomMargin=36,
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "TransTitle",
+        parent=styles["Title"],
+        fontName=font_name,
+        fontSize=20,
+        leading=24,
+        textColor=colors.HexColor("#1C1A17"),
+    )
+    h2_style = ParagraphStyle(
+        "TransH2",
+        parent=styles["Heading2"],
+        fontName=font_name,
+        fontSize=13,
+        leading=17,
+        spaceBefore=12,
+        spaceAfter=5,
+        textColor=colors.HexColor("#7B2D26"),
+    )
+    body_style = ParagraphStyle(
+        "TransBody",
+        parent=styles["BodyText"],
+        fontName=font_name,
+        fontSize=9.5,
+        leading=14,
+        textColor=colors.HexColor("#1C1A17"),
+    )
+
+    lang = translation.get("language", "Localized")
+    story = [
+        _paragraph(f"Atelier Localized Campaign Report — {lang}", title_style),
+        _paragraph(campaign.get("title", "Campaign"), body_style),
+        Spacer(1, 10),
+    ]
+
+    if translation.get("executive_summary"):
+        story.append(_paragraph("Executive Summary", h2_style))
+        story.append(_paragraph(translation["executive_summary"], body_style))
+
+    if translation.get("cultural_notes"):
+        story.append(_paragraph("Cultural Localization Notes", h2_style))
+        story.append(_paragraph(translation["cultural_notes"], body_style))
+
+    if translation.get("slogans"):
+        story.append(_paragraph("Localized Slogans", h2_style))
+        for s in translation["slogans"]:
+            story.append(_paragraph(f"• {s}", body_style))
+
+    if translation.get("descriptions"):
+        story.append(_paragraph("Localized Descriptions", h2_style))
+        for k, v in translation["descriptions"].items():
+            story.append(_paragraph(f"<b>{k.title()}:</b> {v}", body_style))
+
+    if translation.get("social_captions"):
+        story.append(_paragraph("Social Captions", h2_style))
+        rows = [
+            [c.get("platform", ""), c.get("caption", ""), c.get("cta", "")]
+            for c in translation["social_captions"]
+        ]
+        _add_table(story, ["Platform", "Caption", "CTA"], rows, font_name, body_style, widths=[90, 320, 110])
+
+    if translation.get("whatsapp_messages"):
+        story.append(_paragraph("WhatsApp Messages", h2_style))
+        for m in translation["whatsapp_messages"]:
+            story.append(_paragraph(f"• {m}", body_style))
+
+    doc.build(story)
+    return buf.getvalue()

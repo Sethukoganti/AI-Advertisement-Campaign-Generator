@@ -101,7 +101,8 @@ def sanitize_and_process_image(
             # Re-encode without EXIF/metadata
             save_kwargs = {"quality": 92} if magic_fmt in ("JPEG", "WEBP") else {"optimize": True}
             clean_img = Image.new(normalized.mode, normalized.size)
-            clean_img.putdata(list(normalized.getdata()))
+            pixels = normalized.get_flattened_data() if hasattr(normalized, "get_flattened_data") else normalized.getdata()
+            clean_img.putdata(list(pixels))
             clean_img.save(out_path, format=magic_fmt, **save_kwargs)
 
             return {

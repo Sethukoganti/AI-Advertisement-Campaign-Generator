@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 120
 
     text_provider: str = "mock"
+    text_fallback_provider: str = ""
     embedding_provider: str = "mock"
     image_provider: str = "mock"
 
@@ -48,8 +49,26 @@ class Settings(BaseSettings):
     gemini_embedding_model: str = "text-embedding-004"
     gemini_image_model: str = ""
 
+    groq_api_key: str = ""
+    groq_text_model: str = "llama-3.3-70b-versatile"
+    groq_timeout_seconds: float = 30.0
+    groq_max_retries: int = 3
+
     hf_token: str = ""
     hf_image_model: str = "black-forest-labs/FLUX.1-schnell"
+
+    background_removal_enabled: bool = True
+    background_removal_model: str = "u2net"
+
+    tts_enabled: bool = True
+    tts_provider: str = "edge"
+
+    langfuse_enabled: bool = False
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
+
+    prometheus_enabled: bool = True
 
     @property
     def app_name(self) -> str:

@@ -202,15 +202,32 @@ async def regenerate_item(
     if payload.tone:
         brief["tone_language"] = {**brief.get("tone_language", {}), "tone": payload.tone}
 
+    tone = brief.get("tone_language", {}).get("tone", "professional")
+    language = brief.get("tone_language", {}).get("language", "English")
+    tone_guidance = {
+        "professional": "authoritative, refined, editorial, and data-conscious",
+        "emotional": "warm, heartfelt, human, and story-driven",
+        "humorous": "witty, playful, clever, and lighthearted with memorable wordplay",
+        "persuasive": "bold, benefit-led, urgent, and conversion-focused",
+    }.get(tone, "clear and engaging")
+
     provider = get_text_provider()
     product = brief["product"]
+    system_msg = (
+        f"You are an expert ad copywriter. Rewrite the requested campaign section ('{payload.section}') "
+        f"in a distinctly {tone.upper()} tone ({tone_guidance}) in {language}. "
+        "Make sure every line clearly reflects the selected tone — do NOT reuse generic neutral copy. "
+        "Return strict JSON matching the schema."
+    )
     user_msg = (
         f"<product_name>{product['name']}</product_name>\n"
         f"<category>{product['category']}</category>\n"
         f"<usp>{product.get('usp', '')}</usp>\n"
-        f"<tone>{brief['tone_language']['tone']}</tone>"
+        f"<tone>{tone}</tone>\n"
+        f"<language>{language}</language>\n"
+        f"<section>{payload.section}</section>"
     )
-    fresh = await provider.generate_structured("Regenerate copy in strict JSON.", user_msg, CopyOutput)
+    fresh = await provider.generate_structured(system_msg, user_msg, CopyOutput)
     fresh_dict = fresh.model_dump()
 
     outputs = dict(campaign.get("outputs", {}))

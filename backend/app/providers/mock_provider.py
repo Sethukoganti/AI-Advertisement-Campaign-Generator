@@ -4,7 +4,7 @@ import math
 import re
 import textwrap
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import Any, AsyncIterator, Dict, List, Optional, Type, TypeVar
 
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel
@@ -17,6 +17,9 @@ T = TypeVar("T", bound=BaseModel)
 
 class MockTextProvider(TextProvider):
     """Deterministic zero-key provider returning rich, schema-valid campaign JSON."""
+
+    provider_name = "mock"
+    model_name = "mock-text-v1"
 
     async def generate_structured(
         self,
@@ -124,24 +127,82 @@ class MockTextProvider(TextProvider):
             )
 
         if schema is CopyOutput:
-            slogans = [
-                f"{product_name}: Crafted for Quiet Confidence.",
-                f"Elevate Every Ritual with {product_name}.",
-                f"Thoughtful {category}, Made to Last.",
-                f"{usp} — Now in Your Hands.",
-                f"Less Clutter. More {product_name}.",
-                f"Designed in Detail. Built for Daily Use.",
-                f"The New Standard in {category}.",
-                f"Meet {product_name}: Form Meets Function.",
-                f"Small-Batch Care for Modern Living.",
-                f"Choose Quality That Stays with You.",
-            ]
+            tone_key = tone.lower().strip()
+            if tone_key == "humorous":
+                slogans = [
+                    f"{product_name}: Because Boring {category} Is Cancelled.",
+                    f"Warning: {product_name} May Cause Extreme Satisfaction.",
+                    f"Your Old {category} Just Filed for Retirement.",
+                    f"{usp} — Yes, It's Actually That Good.",
+                    f"Less Drama. More {product_name}.",
+                    f"Officially Smarter Than Your Average {category}.",
+                    f"Meet {product_name}: Zero Fluff, Maximum Flex.",
+                    f"Upgrade Without the Overthinking.",
+                    f"Plot Twist: {category} Can Be Fun.",
+                    f"Treat Yourself — Your Future Self Approves.",
+                ]
+                short_desc = f"{product_name} brings {usp.lower()} without taking itself too seriously."
+                promo_desc = f"Tired of forgettable {category.lower()}? {product_name} delivers {usp.lower()} with zero boring compromises."
+                ig_cap = f"Plot twist: {product_name} actually lives up to the hype. {usp} — no cape required."
+                wa_msg = f"Hey! Quick heads-up: {product_name} just dropped and it's way too good to gatekeep. Want photos & pricing?"
+            elif tone_key == "emotional":
+                slogans = [
+                    f"{product_name}: Made for the Moments That Matter.",
+                    f"Feel the Warmth of {usp} Every Day.",
+                    f"Crafted with Heart. Kept for Years.",
+                    f"Because Everyday Rituals Deserve Care.",
+                    f"Bring Quiet Joy Home with {product_name}.",
+                    f"Stories Begin with Thoughtful {category}.",
+                    f"Designed for People Who Notice the Little Things.",
+                    f"More Than {category} — A Daily Companion.",
+                    f"Warmth, Care, and {product_name}.",
+                    f"Keep What Moves You.",
+                ]
+                short_desc = f"{product_name} brings heartfelt {usp.lower()} into the moments you cherish."
+                promo_desc = f"Every detail of {product_name} is shaped around {usp.lower()}, turning ordinary routines into meaningful rituals."
+                ig_cap = f"Some things are made to be kept, not replaced. Experience {product_name} — {usp}."
+                wa_msg = f"Warm hello! We'd love to share the story behind {product_name} and how it brings {usp.lower()} to your home."
+            elif tone_key == "persuasive":
+                slogans = [
+                    f"Get {product_name} Today — Experience {usp}.",
+                    f"Why Settle for Less? Switch to {product_name}.",
+                    f"Proven {usp} — Limited Studio Batch.",
+                    f"Upgrade Your {category} in One Smart Move.",
+                    f"Don't Miss Out on {product_name}.",
+                    f"Built to Outperform. Priced to Move.",
+                    f"Claim Yours Before This Batch Sells Out.",
+                    f"Real Results. Zero Compromises.",
+                    f"The Smarter Choice in {category}.",
+                    f"Act Now — Feel the Difference Today.",
+                ]
+                short_desc = f"Upgrade immediately with {product_name}: proven {usp.lower()} ready to ship."
+                promo_desc = f"Stop settling for average {category.lower()}. Choose {product_name} for {usp.lower()} and order from this batch today."
+                ig_cap = f"Ready for an instant upgrade? {product_name} delivers {usp}. Tap to claim yours before stock runs out."
+                wa_msg = f"Hi! {product_name} is now available with {usp.lower()}. Reply YES to reserve yours before this batch closes."
+            else:
+                slogans = [
+                    f"{product_name}: Crafted for Quiet Confidence.",
+                    f"Elevate Every Ritual with {product_name}.",
+                    f"Thoughtful {category}, Made to Last.",
+                    f"{usp} — Now in Your Hands.",
+                    f"Less Clutter. More {product_name}.",
+                    f"Designed in Detail. Built for Daily Use.",
+                    f"The New Standard in {category}.",
+                    f"Meet {product_name}: Form Meets Function.",
+                    f"Small-Batch Care for Modern Living.",
+                    f"Choose Quality That Stays with You.",
+                ]
+                short_desc = f"{product_name} brings {usp.lower()} to your everyday {category.lower()} routine."
+                promo_desc = f"Discover {product_name} today—explore the full collection and see how {usp.lower()} upgrades your daily routine."
+                ig_cap = f"A closer look at {product_name}. {usp}."
+                wa_msg = f"Hi! We just launched {product_name} — {usp}. Would you like me to share photos and pricing?"
+
             return schema.model_validate(
                 {
                     "slogans": slogans,
                     "favorite_slogans": slogans[:2],
                     "descriptions": {
-                        "short": f"{product_name} brings {usp.lower()} to your everyday {category.lower()} routine.",
+                        "short": short_desc,
                         "medium": (
                             f"Designed for discerning buyers in {location}, {product_name} combines "
                             f"{usp.lower()} with dependable everyday performance in a {tone} presentation."
@@ -151,29 +212,26 @@ class MockTextProvider(TextProvider):
                             f"reflects {usp.lower()}, giving you a {category.lower()} experience that feels "
                             f"intentional from first unboxing to daily use."
                         ),
-                        "promotional": (
-                            f"Discover {product_name} today—explore the full collection and see how "
-                            f"{usp.lower()} upgrades your daily routine."
-                        ),
+                        "promotional": promo_desc,
                     },
                     "variations": [
                         {
-                            "angle_name": "Benefit-Led",
-                            "hook": "Built for daily reliability",
+                            "angle_name": f"Benefit-Led ({tone.title()})",
+                            "hook": slogans[0],
                             "headline": f"Upgrade Your {category} Routine",
-                            "body": f"{product_name} delivers {usp.lower()} without unnecessary complexity.",
+                            "body": short_desc,
                             "cta": "Explore Specifications",
                         },
                         {
-                            "angle_name": "Emotion-Led",
-                            "hook": "The quiet joy of well-made things",
+                            "angle_name": f"Story-Led ({tone.title()})",
+                            "hook": slogans[1],
                             "headline": "Objects Worth Keeping",
-                            "body": f"Bring warmth and intention to your space with {product_name}.",
+                            "body": promo_desc,
                             "cta": "Discover the Story",
                         },
                         {
-                            "angle_name": "Offer & Action",
-                            "hook": "Ready for your first order?",
+                            "angle_name": f"Action-Led ({tone.title()})",
+                            "hook": slogans[2],
                             "headline": f"Experience {product_name} Now",
                             "body": f"Limited studio batch now open for orders across {location}.",
                             "cta": "Shop the Collection",
@@ -183,59 +241,58 @@ class MockTextProvider(TextProvider):
                         {
                             "id": "ig-1",
                             "platform": "Instagram",
-                            "caption": f"A closer look at {product_name}. {usp}.",
+                            "caption": ig_cap,
                             "hashtags": ["#AtelierStudio", "#CraftedDaily", "#DesignFirst"],
                             "cta": "Tap link in bio to explore",
                         },
                         {
                             "id": "fb-1",
                             "platform": "Facebook",
-                            "caption": f"Looking for thoughtful {category.lower()}? Meet {product_name}—built around {usp.lower()}.",
+                            "caption": f"[{tone.title()}] {promo_desc}",
                             "hashtags": ["#SmallBusiness", "#QualityDesign"],
                             "cta": "Learn More",
                         },
                         {
                             "id": "li-1",
                             "platform": "LinkedIn",
-                            "caption": f"Why we focused on {usp.lower()} when bringing {product_name} to market.",
+                            "caption": f"Why we focused on {usp.lower()} when bringing {product_name} to market ({tone} edition).",
                             "hashtags": ["#ProductCraft", "#BrandBuilding"],
                             "cta": "Read our product brief",
                         },
                         {
                             "id": "x-1",
                             "platform": "X",
-                            "caption": f"{product_name}: {usp}. Clean design, zero fluff.",
+                            "caption": f"{slogans[0]} {usp}.",
                             "hashtags": ["#Launch"],
                             "cta": "See details",
                         },
                     ],
                     "email": {
                         "subject_lines": [
-                            f"Introducing {product_name}",
-                            f"A closer look at {usp.lower()}",
+                            slogans[0],
+                            slogans[1],
                             f"Inside our new {category.lower()} release",
                         ],
-                        "preview_text": f"Discover how {product_name} brings {usp.lower()} to your routine.",
+                        "preview_text": short_desc,
                         "plain_text": (
-                            f"Hello,\n\nWe are excited to share {product_name}. "
-                            f"Built around {usp.lower()}, it is designed for lasting everyday use.\n\nWarmly,\nThe Team"
+                            f"Hello,\n\n{promo_desc}\n\nWarmly,\nThe Team"
                         ),
                         "html_body": (
-                            f"<h2>Introducing {product_name}</h2>"
-                            f"<p>Built around <strong>{usp}</strong>, designed for lasting everyday use.</p>"
+                            f"<h2>{slogans[0]}</h2>"
+                            f"<p>{promo_desc}</p>"
                             f"<p><a href='#'>Explore {product_name}</a></p>"
                         ),
                     },
                     "whatsapp_drafts": [
                         {
                             "id": "wa-1",
-                            "label": "Warm Launch Note",
-                            "message": f"Hi! We just launched {product_name} — {usp}. Would you like me to share photos and pricing?",
+                            "label": f"{tone.title()} Launch Note",
+                            "message": wa_msg,
                         },
                         {
                             "id": "wa-2",
                             "label": "Quick Follow-Up",
-                            "message": f"Hello! Checking in to see if you had any questions about {product_name}. Happy to help!",
+                            "message": f"Hello! Checking in to see if you had any questions about {product_name} ({slogans[0]}). Happy to help!",
                         },
                     ],
                     "video_scripts": [
@@ -320,6 +377,28 @@ class MockTextProvider(TextProvider):
 
         sample = _build_mock_for_schema(schema, user_prompt)
         return schema.model_validate(sample)
+
+    async def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> str:
+        product_name = _extract_tag(user_prompt, "product_name") or "your product"
+        return (
+            f"[Mock Response] Based on your campaign context for {product_name}: "
+            "Focus on a clear value proposition, authentic visuals, and a direct call to action."
+        )
+
+    async def stream_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> AsyncIterator[str]:
+        text = await self.generate_text(system_prompt, user_prompt, temperature=temperature)
+        for word in text.split(" "):
+            yield word + " "
 
 
 class MockImageProvider(ImageProvider):

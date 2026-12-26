@@ -11,13 +11,13 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    'bg-[var(--atelier-primary)] text-[var(--atelier-primary-ink)] border border-transparent hover:opacity-92',
+    'bg-[var(--atelier-primary)] text-[var(--atelier-primary-ink)] border border-transparent shadow-[0_6px_18px_-6px_rgba(140,45,35,0.45),inset_0_1px_0_rgba(255,255,255,0.24)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-6px_rgba(140,45,35,0.55)] active:translate-y-0',
   secondary:
-    'bg-[var(--atelier-surface)] text-[var(--atelier-text)] border border-[var(--atelier-border)] hover:border-[var(--atelier-primary)]',
+    'bg-[var(--atelier-surface)] text-[var(--atelier-text)] border border-[var(--atelier-border)] shadow-[0_4px_12px_-4px_rgba(27,24,21,0.08),inset_0_1px_0_rgba(255,255,255,0.2)] hover:-translate-y-0.5 hover:border-[var(--atelier-primary)] hover:shadow-[var(--atelier-shadow)] active:translate-y-0',
   ghost:
-    'bg-transparent text-[var(--atelier-text)] border border-transparent hover:bg-[var(--atelier-border)]/30',
+    'bg-transparent text-[var(--atelier-text)] border border-transparent hover:bg-[var(--atelier-border)]/35',
   danger:
-    'bg-red-700 text-white border border-transparent hover:bg-red-800',
+    'bg-red-700 text-white border border-transparent shadow-[0_6px_18px_-6px_rgba(185,28,28,0.45)] hover:-translate-y-0.5 hover:bg-red-800 active:translate-y-0',
 }
 
 const sizeClasses: Record<Size, string> = {
@@ -38,7 +38,7 @@ export function Button({
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
       {...props}
     >
       {loading && (

@@ -45,6 +45,14 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     )
     await db["knowledge_chunks"].create_index([("faiss_id", ASCENDING)], unique=True)
     await db["knowledge_chunks"].create_index([("scope", ASCENDING), ("user_id", ASCENDING)])
+    await db["campaign_translations"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("language", ASCENDING)])
+    await db["advertisement_evaluations"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("created_at", DESCENDING)])
+    await db["competitor_analyses"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("created_at", DESCENDING)])
+    await db["assistant_conversations"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("updated_at", DESCENDING)])
+    await db["assistant_messages"].create_index([("conversation_id", ASCENDING), ("created_at", ASCENDING)])
+    await db["ab_experiments"].create_index([("user_id", ASCENDING), ("campaign_id", ASCENDING), ("created_at", DESCENDING)])
+    await db["ab_variants"].create_index([("experiment_id", ASCENDING)])
+    await db["performance_records"].create_index([("user_id", ASCENDING), ("experiment_id", ASCENDING), ("recorded_at", DESCENDING)])
 
 
 def get_db() -> AsyncDatabase:

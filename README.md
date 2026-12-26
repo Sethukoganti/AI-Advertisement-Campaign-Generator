@@ -35,9 +35,6 @@ MongoDB defaults to the local service. Keep `TEXT_PROVIDER=mock` and
 Start the API in its own PowerShell window:
 
 ```powershell
-backend--.\.venv\Scripts\Activate.ps1
-python main.py
-
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 sethu-& "C:\Users\kogan\Downloads\AI Ad\AI-Advertisement-Campaign-Generator\backend\.venv\Scripts\python.exe" -m uvicorn app.main:app --app-dir backend --reload
 
