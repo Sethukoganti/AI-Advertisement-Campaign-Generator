@@ -58,7 +58,8 @@ export function QRCodeGenerator({
     let objectUrl: string | null = null
     async function loadPng() {
       if (!result?.asset.id) return
-      const res = await fetch(`/api/v1/assets/${result.asset.id}/file`, {
+      const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+      const res = await fetch(`${base}/assets/${result.asset.id}/file`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) return

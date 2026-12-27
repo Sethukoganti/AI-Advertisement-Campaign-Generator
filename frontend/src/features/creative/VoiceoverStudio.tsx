@@ -85,7 +85,8 @@ export function VoiceoverStudio({ campaignId, defaultScript = '' }: VoiceoverStu
   }, [filteredVoices, voice])
 
   const loadAudioBlob = async (asset: VoiceoverAsset) => {
-    const res = await fetch(`/api/v1/assets/${asset.id}/file`, {
+    const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+    const res = await fetch(`${base}/assets/${asset.id}/file`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) return
