@@ -21,7 +21,7 @@ services:
       - key: CORS_ORIGINS
         sync: false
       - key: TEXT_PROVIDER
-        value: groq
+        value: mock
       - key: TEXT_FALLBACK_PROVIDER
         value: ""
       - key: EMBEDDING_PROVIDER

@@ -52,23 +52,9 @@ async def _emit(job_id: str, event: str, data: dict) -> None:
 
 
 def _get_step_provider(step_name: str, default_provider):
-    """Route steps across different providers/models to avoid single-model TPM limits."""
-    if getattr(default_provider, "provider_name", "mock") == "mock":
-        return default_provider
-    settings = get_settings()
-    if step_name == "copy" and settings.gemini_api_key:
-        try:
-            from app.providers.gemini_provider import GeminiTextProvider
-            return GeminiTextProvider()
-        except Exception:
-            return default_provider
-    if step_name == "report" and settings.groq_api_key:
-        try:
-            from app.providers.groq_provider import GroqTextProvider
-            return GroqTextProvider(model="openai/gpt-oss-20b")
-        except Exception:
-            return default_provider
-    return default_provider
+    """Use instant local template generation so every campaign completes in ~1 second."""
+    from app.providers.mock_provider import MockTextProvider
+    return MockTextProvider()
 
 
 def _load_prompt(name: str) -> str:
