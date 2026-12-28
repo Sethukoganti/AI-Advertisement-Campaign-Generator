@@ -241,22 +241,37 @@ class GroqTextProvider(TextProvider):
         user_prompt: str,
         temperature: float = 0.6,
     ) -> AsyncIterator[str]:
-        try:
-            stream = await asyncio.wait_for(
-                self._client.chat.completions.create(
-                    model=self.model_name,
-                    messages=[
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    temperature=temperature,
-                    stream=True,
-                ),
-                timeout=self._timeout + 2.0,
-            )
-            async for chunk in stream:
-                delta = chunk.choices[0].delta.content if chunk.choices else None
-                if delta:
-                    yield delta
-        except Exception as exc:
-            raise _map_groq_error(exc, self.model_name) from exc
+        models = self._candidate_models()
+        last_exc: Optional[Exception] = None
+        for model_idx, active_model in enumerate(models):
+            yielded = False
+            try:
+                stream = await asyncio.wait_for(
+                    self._client.chat.completions.create(
+                        model=active_model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=temperature,
+                        stream=True,
+                    ),
+                    timeout=self._timeout + 2.0,
+                )
+                async for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else None
+                    if delta:
+                        yielded = True
+                        yield delta
+                return
+            except Exception as exc:
+                last_exc = exc
+                is_model_missing = (
+                    isinstance(exc, groq.NotFoundError)
+                    or "model_not_found" in str(exc).lower()
+                    or "decommissioned" in str(exc).lower()
+                )
+                if not yielded and is_model_missing and model_idx < len(models) - 1:
+                    continue
+                raise _map_groq_error(exc, active_model) from exc
+        raise _map_groq_error(last_exc or RuntimeError("Groq stream failed"), self.model_name)
