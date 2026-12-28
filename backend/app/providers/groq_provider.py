@@ -179,7 +179,7 @@ class GroqTextProvider(TextProvider):
         prompt_text = user_prompt
         last_error: Optional[Exception] = None
 
-        for attempt in range(2):
+        for attempt in range(3):
             async def _invoke(model_id: str = self.model_name):
                 return await self._client.chat.completions.create(
                     model=model_id,
@@ -199,10 +199,12 @@ class GroqTextProvider(TextProvider):
                 return parsed
             except (ValidationError, json.JSONDecodeError) as exc:
                 last_error = exc
-                if attempt == 0:
+                if attempt < 2:
                     prompt_text = (
                         f"{user_prompt}\n\nPrevious JSON failed schema validation with error:\n"
-                        f"{exc}\nReturn a corrected JSON object matching the schema."
+                        f"{exc}\nFix the exact fields above (ensure X posts <= 280 chars total including hashtags+CTA, "
+                        "and video_scripts scene duration_seconds sum exactly to duration_target 15, 30, 60). "
+                        "Return a corrected JSON object matching the schema."
                     )
 
         raise AppError(
