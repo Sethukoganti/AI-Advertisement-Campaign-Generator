@@ -205,14 +205,30 @@ async def generate_and_save_campaign_image(
                 f"Reference-image conditioning is not supported by {model_name}; "
                 "the image was generated from your text prompt only."
             )
-        raw_bytes = await provider.generate_background(
-            prompt,
-            width,
-            height,
-            aspect_ratio=aspect_ratio,
-            style=style.replace("_", " "),
-            reference_images=reference_bytes or None,
-        )
+        try:
+            raw_bytes = await provider.generate_background(
+                prompt,
+                width,
+                height,
+                aspect_ratio=aspect_ratio,
+                style=style.replace("_", " "),
+                reference_images=reference_bytes or None,
+            )
+        except AppError as exc:
+            if exc.code not in ("HF_AUTH_ERROR", "HF_CREDITS_EXHAUSTED", "GEMINI_AUTH_ERROR", "GEMINI_BILLING_ERROR"):
+                raise
+            mock_provider = MockImageProvider()
+            raw_bytes = await mock_provider.generate_mock_preview(
+                prompt,
+                width,
+                height,
+                style=style,
+                reference_images=reference_bytes or None,
+            )
+            is_mock = True
+            provider_label = "mock"
+            model_name = "mock-preview"
+            warning = f"{exc.message} Using local studio backdrop preview instead."
         if not raw_bytes:
             raise AppError(
                 "IMAGE_GENERATION_FAILED",

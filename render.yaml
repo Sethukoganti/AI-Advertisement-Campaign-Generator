@@ -27,11 +27,11 @@ services:
       - key: EMBEDDING_PROVIDER
         value: mock
       - key: IMAGE_PROVIDER
-        value: huggingface
+        value: mock
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_TEXT_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-120b
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_TEXT_MODEL
