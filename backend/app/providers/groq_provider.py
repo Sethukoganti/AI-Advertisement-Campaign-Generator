@@ -130,9 +130,10 @@ class GroqTextProvider(TextProvider):
     async def _call_with_retry(self, fn):
         models = self._candidate_models()
         last_exc: Optional[Exception] = None
+        max_attempts = max(self._max_retries, 5)
         for model_idx, active_model in enumerate(models):
             delay = 1.0
-            for attempt in range(self._max_retries):
+            for attempt in range(max_attempts):
                 try:
                     return await asyncio.wait_for(fn(active_model), timeout=self._timeout + 2.0)
                 except Exception as exc:
@@ -144,9 +145,11 @@ class GroqTextProvider(TextProvider):
                     )
                     if is_model_missing and model_idx < len(models) - 1:
                         break
-                    if attempt == self._max_retries - 1 or not _is_retryable_groq_error(exc):
+                    is_rate_limit = isinstance(exc, groq.RateLimitError) or "429" in str(exc).lower()
+                    allowed_attempts = max_attempts if is_rate_limit else self._max_retries
+                    if attempt >= allowed_attempts - 1 or not _is_retryable_groq_error(exc):
                         raise _map_groq_error(exc, active_model) from exc
-                    if isinstance(exc, groq.RateLimitError) or "429" in str(exc).lower():
+                    if is_rate_limit:
                         wait_s = self._parse_retry_after(exc, delay)
                     else:
                         wait_s = delay

@@ -23,7 +23,7 @@ services:
       - key: TEXT_PROVIDER
         value: groq
       - key: TEXT_FALLBACK_PROVIDER
-        value: gemini
+        value: ""
       - key: EMBEDDING_PROVIDER
         value: mock
       - key: IMAGE_PROVIDER
