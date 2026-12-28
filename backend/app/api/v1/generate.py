@@ -132,12 +132,10 @@ async def retry_failed_job(
     if not job:
         raise AppError("NOT_FOUND", "Job not found", status_code=404)
     has_failed_step = any(s.get("status") == "failed" for s in job.get("steps", []))
+    if job["status"] in ("queued", "running") and not has_failed_step:
+        return _to_job_response(job)
     if job["status"] != "failed" and not has_failed_step:
-        raise AppError(
-            "INVALID_JOB_STATE",
-            "Only failed generation jobs can be retried",
-            status_code=409,
-        )
+        return _to_job_response(job)
 
     steps = job["steps"]
     for s in steps:
