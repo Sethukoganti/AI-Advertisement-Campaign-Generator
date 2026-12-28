@@ -62,16 +62,32 @@ class GeminiTextProvider(TextProvider):
 
         for attempt in range(2):
             def _call():
-                return self._client.models.generate_content(
-                    model=self._model,
-                    contents=prompt_text,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        response_mime_type="application/json",
-                        response_schema=schema,
-                        temperature=0.6,
-                    ),
-                )
+                try:
+                    return self._client.models.generate_content(
+                        model=self._model,
+                        contents=prompt_text,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_prompt,
+                            response_mime_type="application/json",
+                            response_schema=schema,
+                            temperature=0.6,
+                        ),
+                    )
+                except Exception:
+                    schema_json = json.dumps(schema.model_json_schema(), ensure_ascii=False)
+                    return self._client.models.generate_content(
+                        model=self._model,
+                        contents=prompt_text,
+                        config=types.GenerateContentConfig(
+                            system_instruction=(
+                                f"{system_prompt}\n\n"
+                                "Respond with a single valid JSON object matching this JSON Schema exactly:\n"
+                                f"{schema_json}"
+                            ),
+                            response_mime_type="application/json",
+                            temperature=0.6,
+                        ),
+                    )
 
             response = await _with_backoff(_call)
             raw_json = response.text or "{}"

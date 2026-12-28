@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.core.config import BACKEND_DIR
+from app.core.config import BACKEND_DIR, get_settings
 from app.providers.factory import get_embedding_provider, get_text_provider
 from app.rag.faiss_store import FaissKnowledgeStore
 from app.rag.seed_loader import ensure_seed_knowledge
@@ -49,6 +49,26 @@ async def _emit(job_id: str, event: str, data: dict) -> None:
     payload = f"event: {event}\ndata: {json.dumps(data)}\n\n"
     for q in list(_sse_subscribers.get(job_id, [])):
         await q.put(payload)
+
+
+def _get_step_provider(step_name: str, default_provider):
+    """Route steps across different providers/models to avoid single-model TPM limits."""
+    if getattr(default_provider, "provider_name", "mock") == "mock":
+        return default_provider
+    settings = get_settings()
+    if step_name == "copy" and settings.gemini_api_key:
+        try:
+            from app.providers.gemini_provider import GeminiTextProvider
+            return GeminiTextProvider()
+        except Exception:
+            return default_provider
+    if step_name == "report" and settings.groq_api_key:
+        try:
+            from app.providers.groq_provider import GroqTextProvider
+            return GroqTextProvider(model="openai/gpt-oss-20b")
+        except Exception:
+            return default_provider
+    return default_provider
 
 
 def _load_prompt(name: str) -> str:
@@ -130,7 +150,8 @@ async def run_generation_pipeline(db: AsyncDatabase, job_oid: ObjectId) -> None:
                 outputs["_rag_context"] = rag_context
 
             elif step_name == "strategy":
-                res = await text_provider.generate_structured(
+                step_provider = _get_step_provider("strategy", text_provider)
+                res = await step_provider.generate_structured(
                     _load_prompt("strategy"),
                     _format_user_data(brief, rag_context),
                     StrategyOutput,
@@ -138,7 +159,8 @@ async def run_generation_pipeline(db: AsyncDatabase, job_oid: ObjectId) -> None:
                 outputs.update(res.model_dump())
 
             elif step_name == "copy":
-                res = await text_provider.generate_structured(
+                step_provider = _get_step_provider("copy", text_provider)
+                res = await step_provider.generate_structured(
                     _load_prompt("copy"),
                     _format_user_data(brief, rag_context),
                     CopyOutput,
@@ -183,7 +205,8 @@ async def run_generation_pipeline(db: AsyncDatabase, job_oid: ObjectId) -> None:
                 )
 
             elif step_name == "report":
-                res = await text_provider.generate_structured(
+                step_provider = _get_step_provider("report", text_provider)
+                res = await step_provider.generate_structured(
                     _load_prompt("report"),
                     _format_user_data(brief, rag_context),
                     ReportSummaryOutput,
