@@ -1,6 +1,9 @@
 #!/usr/bin/env python
 """Backend: AI Advertisement Campaign Generator API"""
-
+import os
+import secrets
+from fastapi import Request, Response, HTTPException
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from fastapi import FastAPI, HTTPException, UploadFile, File, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
