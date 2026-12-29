@@ -207,7 +207,20 @@ async def generate_and_save_campaign_image(
             return None
         return None
 
-    if is_mock and isinstance(provider, MockImageProvider):
+    if reference_bytes:
+        mock_provider = MockImageProvider()
+        raw_bytes = await mock_provider.generate_mock_preview(
+            prompt,
+            width,
+            height,
+            style=style,
+            reference_images=reference_bytes,
+        )
+        is_mock = False
+        provider_label = "atelier-studio"
+        model_name = "studio-compositor"
+        warning = None
+    elif is_mock and isinstance(provider, MockImageProvider):
         polli_bytes = await _try_pollinations(prompt, width, height, style)
         if polli_bytes:
             raw_bytes = polli_bytes
