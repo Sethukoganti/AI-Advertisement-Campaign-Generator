@@ -29,7 +29,31 @@ app = FastAPI(
     description="Full-stack AI-powered ad campaign generator",
     version="2.0.0"
 )
+@app.get("/api/metrics")
+def metrics(request: Request):
+    token = os.getenv("METRICS_TOKEN")
 
+    authorization = request.headers.get("Authorization", "")
+
+    if not token:
+        raise HTTPException(
+            status_code=503,
+            detail="Metrics token not configured"
+        )
+
+    if not secrets.compare_digest(
+        authorization.encode(),
+        f"Bearer {token}".encode()
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized"
+        )
+
+    return Response(
+        content=generate_latest(),
+        headers={"Content-Type": CONTENT_TYPE_LATEST}
+    )
 # CORS
 app.add_middleware(
     CORSMiddleware,
