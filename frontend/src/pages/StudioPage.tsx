@@ -17,6 +17,15 @@ import { apiFetch } from '@/lib/api'
 import { useToastStore } from '@/app/store'
 import { useJobStream } from '@/hooks/useJobStream'
 import { PosterStudio } from '@/features/posters/PosterStudio'
+import { BackgroundRemovalTool } from '@/features/creative/BackgroundRemovalTool'
+import { QRCodeGenerator } from '@/features/creative/QRCodeGenerator'
+import { VoiceoverStudio } from '@/features/creative/VoiceoverStudio'
+import { MultilingualStudio } from '@/features/campaigns/MultilingualStudio'
+import { FestivalStudio } from '@/features/campaigns/FestivalStudio'
+import { QualityAnalyzerStudio } from '@/features/intelligence/QualityAnalyzerStudio'
+import { CompetitorAnalysisStudio } from '@/features/intelligence/CompetitorAnalysisStudio'
+import { ABTestingStudio } from '@/features/intelligence/ABTestingStudio'
+import { AssistantDrawer } from '@/features/assistant/AssistantDrawer'
 import { EmailAndWhatsApp, SocialMockups, SocialPostItem } from '@/features/previews/SocialAndMessaging'
 import { CalendarEventItem, CalendarStudio } from '@/features/calendar/CalendarStudio'
 import { BudgetPlan, BudgetStudio } from '@/features/budget/BudgetStudio'
@@ -25,13 +34,19 @@ import { PerformanceStudio } from '@/features/performance/PerformanceStudio'
 const STUDIO_TABS = [
   { id: 'strategy', label: 'Strategy' },
   { id: 'copy', label: 'Copy' },
-  { id: 'posters', label: 'Posters' },
+  { id: 'multilingual', label: 'Multilingual' },
+  { id: 'festivals', label: 'Festivals' },
+  { id: 'posters', label: 'Posters & Studio' },
+  { id: 'voiceover', label: 'Voiceover' },
   { id: 'social', label: 'Social' },
   { id: 'email_whatsapp', label: 'Email & WhatsApp' },
   { id: 'video_scripts', label: 'Video Scripts' },
   { id: 'channels', label: 'Channels' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'budget', label: 'Budget' },
+  { id: 'quality', label: 'Ad Quality' },
+  { id: 'competitors', label: 'Competitors' },
+  { id: 'ab_testing', label: 'A/B Testing' },
   { id: 'performance', label: 'Performance' },
   { id: 'report', label: 'Report' },
 ]
@@ -151,6 +166,8 @@ export default function StudioPage() {
   }, [id, queryClient, pushToast])
 
   const job = useJobStream(jobId, onJobComplete)
+  const [posterProductOverrideId, setPosterProductOverrideId] = useState<string | null>(null)
+  const [posterQrOverrideId, setPosterQrOverrideId] = useState<string | null>(null)
 
   const startGeneration = async () => {
     if (!id) return
@@ -247,6 +264,13 @@ export default function StudioPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {campaign && (
+              <AssistantDrawer
+                campaignId={campaign.id}
+                campaignTitle={campaign.title}
+                onCampaignUpdated={() => queryClient.invalidateQueries({ queryKey: ['campaign', id] })}
+              />
+            )}
             <Button variant="secondary" size="sm" onClick={openHistory}>
               <History className="h-4 w-4" /> Versions
             </Button>
@@ -464,8 +488,33 @@ export default function StudioPage() {
                   defaultSubheadline={campaign.brief.product.usp || campaign.brief.product.category}
                   assetIds={campaign.brief.asset_ids || []}
                   brief={campaign.brief}
+                  externalProductAssetId={posterProductOverrideId}
+                  externalQrAssetId={posterQrOverrideId}
                   onPosterSaved={() => {
                     queryClient.invalidateQueries({ queryKey: ['campaign', id] })
+                  }}
+                />
+                <BackgroundRemovalTool
+                  campaignId={campaign.id}
+                  productAssets={(campaign.brief.asset_ids || []).map((aid, idx) => ({
+                    id: aid,
+                    label: `Campaign Asset #${idx + 1}`,
+                  }))}
+                  onUseInPoster={(assetId) => {
+                    setPosterProductOverrideId(assetId)
+                    pushToast('Background-removed image applied to Poster Studio', 'success')
+                  }}
+                />
+                <QRCodeGenerator
+                  campaignId={campaign.id}
+                  defaultUrl={campaign.brief.product.website || ''}
+                  onAddToPoster={(assetId, readability) => {
+                    setPosterQrOverrideId(assetId)
+                    if (!readability.scannable) {
+                      pushToast('QR added to poster, but check readability warnings', 'default')
+                    } else {
+                      pushToast('QR code added to Poster Studio', 'success')
+                    }
                   }}
                 />
                 <Card elevated className="p-6 space-y-4">
@@ -554,6 +603,45 @@ export default function StudioPage() {
                   </Card>
                 ))}
               </div>
+            )}
+
+            {activeTab === 'voiceover' && (
+              <VoiceoverStudio
+                campaignId={campaign.id}
+                defaultScript={
+                  out.video_scripts?.[0]?.scenes
+                    ?.map((s) => s.voiceover)
+                    .join(' ') || ''
+                }
+              />
+            )}
+
+            {activeTab === 'multilingual' && (
+              <MultilingualStudio campaignId={campaign.id} originalOutputs={out} />
+            )}
+
+            {activeTab === 'festivals' && (
+              <FestivalStudio
+                campaignId={campaign.id}
+                existingVariants={(out as { festival_variants?: [] }).festival_variants || []}
+                onGenerated={() => queryClient.invalidateQueries({ queryKey: ['campaign', id] })}
+              />
+            )}
+
+            {activeTab === 'quality' && (
+              <QualityAnalyzerStudio
+                campaignId={campaign.id}
+                defaultHeadline={out.slogans?.[0] || campaign.brief.product.name}
+                defaultBody={out.descriptions?.promotional || campaign.brief.product.usp}
+              />
+            )}
+
+            {activeTab === 'competitors' && (
+              <CompetitorAnalysisStudio campaignId={campaign.id} />
+            )}
+
+            {activeTab === 'ab_testing' && (
+              <ABTestingStudio campaignId={campaign.id} />
             )}
 
             {activeTab === 'channels' && (

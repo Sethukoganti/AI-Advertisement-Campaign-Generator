@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional, Type, TypeVar
+from typing import AsyncIterator, List, Optional, Type, TypeVar
 
 from pydantic import BaseModel
 
@@ -7,6 +7,9 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class TextProvider(ABC):
+    provider_name: str = "unknown"
+    model_name: str = "unknown"
+
     @abstractmethod
     async def generate_structured(
         self,
@@ -15,6 +18,25 @@ class TextProvider(ABC):
         schema: Type[T],
     ) -> T:
         """Generate structured JSON validated by a Pydantic schema."""
+
+    async def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> str:
+        """Generate free-form text response."""
+        raise NotImplementedError
+
+    async def stream_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> AsyncIterator[str]:
+        """Stream text chunks asynchronously."""
+        text = await self.generate_text(system_prompt, user_prompt, temperature=temperature)
+        yield text
 
 
 class ImageProvider(ABC):

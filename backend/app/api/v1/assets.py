@@ -16,7 +16,10 @@ from app.core.security import sanitize_and_process_image
 from app.providers.factory import get_image_provider_status, resolve_poster_image_provider
 from app.providers.mock_provider import MockImageProvider
 from app.schemas.asset import AssetResponse
+from app.services.bg_removal_service import remove_image_background
 from app.services.poster_compositor import ASPECT_SIZES, render_poster_png
+from app.services.qr_service import QRContentType, generate_qr_code
+from app.services.voiceover_service import generate_voiceover_audio, list_supported_voices
 
 router = APIRouter(prefix="/assets", tags=["assets"], dependencies=[Depends(rate_limit)])
 
@@ -300,10 +303,14 @@ class PosterRenderRequest(BaseModel):
     product_asset_id: Optional[str] = None
     logo_asset_id: Optional[str] = None
     background_asset_id: Optional[str] = None
+    qr_asset_id: Optional[str] = None
     show_product_overlay: bool = True
     accent_override: Optional[str] = None
     product_offset_x: float = 0.5
     product_offset_y: float = 0.36
+    qr_offset_x: float = 0.86
+    qr_offset_y: float = 0.84
+    qr_size_pct: float = 0.14
 
 
 @router.post("/posters/render")
@@ -315,11 +322,12 @@ async def render_poster(
     prod_path: Optional[Path] = None
     logo_path: Optional[Path] = None
     bg_path: Optional[Path] = None
+    qr_path: Optional[Path] = None
 
     if payload.product_asset_id:
         p_oid = parse_object_id(payload.product_asset_id, "product_asset_id")
         doc = await db["assets"].find_one({"_id": p_oid, "user_id": current_user["_id"]})
-        if doc and doc["kind"] == "product_photo":
+        if doc and doc["kind"] in ("product_photo", "bg_removed"):
             prod_path = Path(doc["storage_path"])
         elif doc and doc["kind"] == "logo":
             logo_path = Path(doc["storage_path"])
@@ -329,7 +337,7 @@ async def render_poster(
         doc = await db["assets"].find_one({"_id": l_oid, "user_id": current_user["_id"]})
         if doc and doc["kind"] == "logo":
             logo_path = Path(doc["storage_path"])
-        elif doc and doc["kind"] == "product_photo":
+        elif doc and doc["kind"] in ("product_photo", "bg_removed"):
             prod_path = Path(doc["storage_path"])
 
     if payload.background_asset_id:
@@ -338,6 +346,13 @@ async def render_poster(
         if not doc:
             raise AppError("NOT_FOUND", "Background image asset not found", status_code=404)
         bg_path = Path(doc["storage_path"])
+
+    if payload.qr_asset_id:
+        q_oid = parse_object_id(payload.qr_asset_id, "qr_asset_id")
+        doc = await db["assets"].find_one({"_id": q_oid, "user_id": current_user["_id"], "kind": "qr_code"})
+        if not doc:
+            raise AppError("NOT_FOUND", "QR code asset not found", status_code=404)
+        qr_path = Path(doc["storage_path"])
 
     png_bytes = render_poster_png(
         template_id=payload.template_id,
@@ -352,9 +367,227 @@ async def render_poster(
         accent_override=payload.accent_override,
         product_offset_x=payload.product_offset_x,
         product_offset_y=payload.product_offset_y,
+        qr_image_path=qr_path,
+        qr_offset_x=payload.qr_offset_x,
+        qr_offset_y=payload.qr_offset_y,
+        qr_size_pct=payload.qr_size_pct,
     )
     return Response(
         content=png_bytes,
         media_type="image/png",
         headers={"Content-Disposition": 'attachment; filename="atelier-poster.png"'},
     )
+
+
+@router.post("/remove-background", response_model=AssetResponse, status_code=201)
+async def remove_background_endpoint(
+    file: Optional[UploadFile] = File(default=None),
+    asset_id: Optional[str] = Form(default=None),
+    campaign_id: Optional[str] = Form(default=None),
+    background_color: str = Form("transparent"),
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> AssetResponse:
+    raw_bytes: Optional[bytes] = None
+    orig_name = "bg-removed.png"
+    resolved_campaign_oid = parse_object_id(campaign_id, "campaign_id") if campaign_id else None
+
+    if asset_id:
+        a_oid = parse_object_id(asset_id, "asset_id")
+        existing = await db["assets"].find_one({"_id": a_oid, "user_id": current_user["_id"]})
+        if not existing:
+            raise AppError("NOT_FOUND", "Source asset not found", status_code=404)
+        src_path = Path(existing["storage_path"])
+        if not src_path.exists():
+            raise AppError("NOT_FOUND", "Source asset file is missing on disk", status_code=404)
+        raw_bytes = src_path.read_bytes()
+        orig_name = f"nobg_{existing.get('original_filename', 'product.png')}"
+        if not resolved_campaign_oid and existing.get("campaign_id"):
+            resolved_campaign_oid = existing["campaign_id"]
+    elif file is not None:
+        raw_bytes = await file.read()
+        orig_name = f"nobg_{Path(file.filename or 'product.png').name[:100]}"
+    else:
+        raise AppError("MISSING_INPUT", "Provide either an uploaded 'file' or an existing 'asset_id'.", status_code=400)
+
+    user_dir = UPLOADS_DIR / str(current_user["_id"])
+    processed = await remove_image_background(
+        raw_bytes,
+        output_dir=user_dir,
+        background_color=background_color,
+    )
+
+    now = datetime.now(timezone.utc)
+    doc = {
+        "user_id": current_user["_id"],
+        "campaign_id": resolved_campaign_oid,
+        "kind": "bg_removed",
+        "original_filename": orig_name[:120],
+        "storage_path": processed["storage_path"],
+        "mime_type": processed["mime_type"],
+        "size_bytes": processed["size_bytes"],
+        "width": processed["width"],
+        "height": processed["height"],
+        "dominant_colors": [],
+        "created_at": now,
+    }
+    res = await db["assets"].insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _to_asset_response(doc)
+
+
+class QRCodeRequest(BaseModel):
+    campaign_id: Optional[str] = None
+    content_type: QRContentType = "url"
+    content: str = Field(..., min_length=1, max_length=2000)
+    foreground_color: str = "#000000"
+    background_color: str = "#FFFFFF"
+    transparent_background: bool = False
+    size: int = Field(default=512, ge=128, le=1024)
+    error_correction: Literal["L", "M", "Q", "H"] = "M"
+    logo_asset_id: Optional[str] = None
+    utm_source: Optional[str] = None
+    utm_medium: Optional[str] = None
+    utm_campaign: Optional[str] = None
+
+
+@router.post("/qr-code", status_code=201)
+async def create_qr_code(
+    payload: QRCodeRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict:
+    logo_path: Optional[Path] = None
+    if payload.logo_asset_id:
+        l_oid = parse_object_id(payload.logo_asset_id, "logo_asset_id")
+        logo_doc = await db["assets"].find_one({"_id": l_oid, "user_id": current_user["_id"]})
+        if not logo_doc:
+            raise AppError("NOT_FOUND", "Logo asset not found", status_code=404)
+        logo_path = Path(logo_doc["storage_path"])
+
+    campaign_oid = parse_object_id(payload.campaign_id, "campaign_id") if payload.campaign_id else None
+    user_dir = UPLOADS_DIR / str(current_user["_id"])
+    result = generate_qr_code(
+        content_type=payload.content_type,
+        content=payload.content,
+        output_dir=user_dir,
+        foreground_color=payload.foreground_color,
+        background_color=payload.background_color,
+        transparent_background=payload.transparent_background,
+        size=payload.size,
+        error_correction=payload.error_correction,
+        logo_path=logo_path,
+        utm_source=payload.utm_source,
+        utm_medium=payload.utm_medium,
+        utm_campaign=payload.utm_campaign,
+    )
+
+    now = datetime.now(timezone.utc)
+    doc = {
+        "user_id": current_user["_id"],
+        "campaign_id": campaign_oid,
+        "kind": "qr_code",
+        "original_filename": result["filename"],
+        "storage_path": result["storage_path"],
+        "mime_type": result["mime_type"],
+        "size_bytes": result["size_bytes"],
+        "width": result["width"],
+        "height": result["height"],
+        "dominant_colors": [payload.foreground_color, payload.background_color],
+        "created_at": now,
+    }
+    res = await db["assets"].insert_one(doc)
+    doc["_id"] = res.inserted_id
+    asset_resp = _to_asset_response(doc)
+    return {
+        "asset": asset_resp.model_dump(),
+        "payload": result["payload"],
+        "svg_data": result["svg_data"],
+        "readability": result["readability"],
+    }
+
+
+@router.get("/voiceover/voices")
+async def get_voiceover_voices(
+    language: Optional[str] = None,
+    _: dict = Depends(get_current_user),
+) -> dict:
+    return list_supported_voices(language)
+
+
+class VoiceoverRequest(BaseModel):
+    campaign_id: Optional[str] = None
+    text: str = Field(..., min_length=1, max_length=5000)
+    voice: str = "en-IN-NeerjaNeural"
+    speed_pct: int = Field(default=0, ge=-50, le=50)
+    pitch_hz: int = Field(default=0, ge=-20, le=20)
+    volume_pct: int = Field(default=0, ge=-50, le=50)
+    audio_format: Literal["mp3", "wav"] = "mp3"
+
+
+@router.post("/voiceover", response_model=AssetResponse, status_code=201)
+async def create_voiceover(
+    payload: VoiceoverRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> AssetResponse:
+    campaign_oid = parse_object_id(payload.campaign_id, "campaign_id") if payload.campaign_id else None
+    user_dir = UPLOADS_DIR / str(current_user["_id"])
+    result = await generate_voiceover_audio(
+        text=payload.text,
+        voice=payload.voice,
+        output_dir=user_dir,
+        speed_pct=payload.speed_pct,
+        pitch_hz=payload.pitch_hz,
+        volume_pct=payload.volume_pct,
+        audio_format=payload.audio_format,
+    )
+
+    now = datetime.now(timezone.utc)
+    doc = {
+        "user_id": current_user["_id"],
+        "campaign_id": campaign_oid,
+        "kind": "voiceover",
+        "original_filename": result["filename"],
+        "storage_path": result["storage_path"],
+        "mime_type": result["mime_type"],
+        "size_bytes": result["size_bytes"],
+        "width": 0,
+        "height": 0,
+        "dominant_colors": [],
+        "provider": "edge-tts",
+        "model": result["voice"],
+        "duration_seconds": result["duration_seconds"],
+        "created_at": now,
+    }
+    res = await db["assets"].insert_one(doc)
+    doc["_id"] = res.inserted_id
+    resp = _to_asset_response(doc)
+    resp.duration_seconds = result["duration_seconds"]
+    return resp
+
+
+@router.get("/campaign/{campaign_id}/creative/{kind}", response_model=List[AssetResponse])
+async def list_campaign_creative_assets(
+    campaign_id: str,
+    kind: Literal["bg_removed", "qr_code", "voiceover"],
+    current_user: dict = Depends(get_current_user),
+    db: AsyncDatabase = Depends(get_db),
+) -> List[AssetResponse]:
+    c_oid = parse_object_id(campaign_id, "campaign_id")
+    campaign = await db["campaigns"].find_one({"_id": c_oid, "user_id": current_user["_id"]})
+    if not campaign:
+        raise AppError("NOT_FOUND", "Campaign not found", status_code=404)
+    docs = (
+        await db["assets"]
+        .find({"campaign_id": c_oid, "user_id": current_user["_id"], "kind": kind})
+        .sort("created_at", DESCENDING)
+        .limit(30)
+        .to_list(length=30)
+    )
+    items = []
+    for d in docs:
+        r = _to_asset_response(d)
+        r.duration_seconds = d.get("duration_seconds")
+        items.append(r)
+    return items

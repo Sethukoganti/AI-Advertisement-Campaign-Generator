@@ -22,13 +22,37 @@ TEMPLATES: Dict[str, Dict[str, str]] = {
 }
 
 
-def _load_font(size: int) -> ImageFont.ImageFont:
-    candidates = [
-        "C:/Windows/Fonts/georgiab.ttf",
-        "C:/Windows/Fonts/arialbd.ttf",
-        "C:/Windows/Fonts/NirmalaB.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
-    ]
+def _has_indic_chars(text: str) -> bool:
+    return any(0x0900 <= ord(ch) <= 0x0D7F for ch in text)
+
+
+def _has_arabic_chars(text: str) -> bool:
+    return any(0x0600 <= ord(ch) <= 0x06FF for ch in text)
+
+
+def _load_font(size: int, text: str = "") -> ImageFont.ImageFont:
+    if _has_indic_chars(text):
+        candidates = [
+            "C:/Windows/Fonts/NirmalaB.ttf",
+            "C:/Windows/Fonts/Nirmala.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ]
+    elif _has_arabic_chars(text):
+        candidates = [
+            "C:/Windows/Fonts/tahomabd.ttf",
+            "C:/Windows/Fonts/tahoma.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ]
+    else:
+        candidates = [
+            "C:/Windows/Fonts/georgiab.ttf",
+            "C:/Windows/Fonts/NirmalaB.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+        ]
     for c in candidates:
         if Path(c).exists():
             try:
@@ -62,6 +86,10 @@ def render_poster_png(
     accent_override: Optional[str] = None,
     product_offset_x: float = 0.5,
     product_offset_y: float = 0.36,
+    qr_image_path: Optional[Path] = None,
+    qr_offset_x: float = 0.86,
+    qr_offset_y: float = 0.84,
+    qr_size_pct: float = 0.14,
 ) -> bytes:
     w, h = ASPECT_SIZES.get(aspect_ratio, (1080, 1080))
     tpl = TEMPLATES.get(template_id, TEMPLATES["editorial_ivory"])
@@ -146,9 +174,10 @@ def render_poster_png(
     )
 
     # Compute bottom text block height first so product photo is clamped ABOVE it (never overlaps!)
-    title_font = _load_font(int(min(w, h) * 0.05))
-    sub_font = _load_font(int(min(w, h) * 0.025))
-    cta_font = _load_font(int(min(w, h) * 0.024))
+    combined_copy = f"{headline} {subheadline} {cta_text}"
+    title_font = _load_font(int(min(w, h) * 0.05), headline)
+    sub_font = _load_font(int(min(w, h) * 0.025), subheadline)
+    cta_font = _load_font(int(min(w, h) * 0.024), combined_copy)
 
     max_wrap_chars = 26 if w >= h else 22
     wrapped_headline = textwrap.fill((headline or "").strip(), width=max_wrap_chars)
@@ -221,6 +250,18 @@ def render_poster_png(
         fill=cta_text_color,
         font=cta_font,
     )
+
+    if qr_image_path and qr_image_path.exists():
+        with Image.open(qr_image_path) as qr_img:
+            qr_rgba = qr_img.convert("RGBA")
+            clamped_pct = max(0.08, min(0.28, float(qr_size_pct)))
+            target_qr_px = max(96, int(min(w, h) * clamped_pct))
+            qr_rgba = qr_rgba.resize((target_qr_px, target_qr_px), Image.Resampling.NEAREST)
+            qx = int(w * qr_offset_x - target_qr_px / 2)
+            qy = int(h * qr_offset_y - target_qr_px / 2)
+            qx = max(inner_left + pad_x, min(inner_right - pad_x - target_qr_px, qx))
+            qy = max(header_top, min(inner_bottom - bottom_pad - target_qr_px, qy))
+            canvas.alpha_composite(qr_rgba, (qx, qy))
 
     out = io.BytesIO()
     canvas.convert("RGB").save(out, format="PNG", optimize=True)

@@ -14,6 +14,14 @@ node_modules/
 
 # Local environment files
 .env
+**/.env
+backend/.env
+
+# Generated runtime data and build artifacts
+backend/data/uploads/
+backend/data/faiss/
+frontend/dist/
+*.tsbuildinfo
 
 # VS Code local settings
 .vscode/settings.json

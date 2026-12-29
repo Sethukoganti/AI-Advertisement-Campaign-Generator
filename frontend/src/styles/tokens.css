@@ -15,29 +15,37 @@
 
 :root,
 [data-theme="light"] {
-  --atelier-bg: #F6F1E7;
-  --atelier-surface: #FFFCF5;
-  --atelier-text: #1C1A17;
-  --atelier-muted: #625B50;
-  --atelier-primary: #7B2D26;
-  --atelier-primary-ink: #FFFCF5;
-  --atelier-gold: #B08D57;
-  --atelier-border: #DDD3C0;
-  --atelier-shadow: 0 8px 30px -12px rgba(28, 26, 23, 0.08);
+  --atelier-bg: #F7F2E8;
+  --atelier-surface: #FFFDF8;
+  --atelier-text: #1B1815;
+  --atelier-muted: #5F574B;
+  --atelier-primary: #8C2D23;
+  --atelier-primary-ink: #FFFDF8;
+  --atelier-gold: #C4964C;
+  --atelier-border: #DFD4C0;
+  --atelier-shadow: 0 12px 32px -12px rgba(27, 24, 21, 0.12), 0 2px 6px -1px rgba(27, 24, 21, 0.06);
+  --atelier-shadow-3d: 0 22px 48px -14px rgba(140, 45, 35, 0.18), 0 8px 18px -6px rgba(27, 24, 21, 0.1);
+  --atelier-glass: rgba(255, 253, 248, 0.82);
+  --atelier-spotlight: radial-gradient(ellipse 70% 50% at 18% 0%, rgba(196, 150, 76, 0.14), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(140, 45, 35, 0.09), transparent 70%);
   color-scheme: light;
 }
 
 .dark,
 [data-theme="dark"] {
-  --atelier-bg: #0F0E0C;
-  --atelier-surface: #1A1815;
-  --atelier-text: #F3EDE0;
-  --atelier-muted: #AFA696;
-  --atelier-primary: #D4AF6A;
-  --atelier-primary-ink: #0F0E0C;
-  --atelier-gold: #D4AF6A;
-  --atelier-border: #33302A;
-  --atelier-shadow: 0 10px 36px -12px rgba(0, 0, 0, 0.45);
+  --atelier-bg: #0D0C0A;
+  --atelier-surface: #181613;
+  --atelier-text: #F5EFE3;
+  --atelier-muted: #B5AC9B;
+  --atelier-primary: #E0BA72;
+  --atelier-primary-ink: #0D0C0A;
+  --atelier-gold: #E0BA72;
+  --atelier-border: #353028;
+  --atelier-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.58), 0 2px 8px -2px rgba(224, 186, 114, 0.08);
+  --atelier-shadow-3d: 0 24px 52px -14px rgba(0, 0, 0, 0.72), 0 0 28px -8px rgba(224, 186, 114, 0.22);
+  --atelier-glass: rgba(24, 22, 19, 0.82);
+  --atelier-spotlight: radial-gradient(ellipse 70% 50% at 18% 0%, rgba(224, 186, 114, 0.12), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 88% 12%, rgba(140, 45, 35, 0.12), transparent 70%);
   color-scheme: dark;
 }
 

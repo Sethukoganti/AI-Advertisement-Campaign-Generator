@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import json
-from typing import Dict, List, Optional, Type, TypeVar
+from typing import AsyncIterator, Dict, List, Optional, Type, TypeVar
 
 from google import genai
 from google.genai import types
@@ -31,10 +31,19 @@ async def _with_backoff(fn, retries: int = 3):
 
 
 class GeminiTextProvider(TextProvider):
+    provider_name = "gemini"
+
     def __init__(self) -> None:
         settings = get_settings()
+        if not settings.gemini_api_key:
+            raise AppError(
+                "GEMINI_KEY_MISSING",
+                "GEMINI_API_KEY is not configured. Add it to backend/.env or switch TEXT_PROVIDER.",
+                status_code=400,
+            )
         self._client = genai.Client(api_key=settings.gemini_api_key)
         self._model = settings.gemini_text_model
+        self.model_name = self._model
 
     async def generate_structured(
         self,
@@ -79,6 +88,48 @@ class GeminiTextProvider(TextProvider):
                     )
 
         raise RuntimeError(f"LLM output failed validation after retry: {last_error}")
+
+    async def generate_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> str:
+        def _call():
+            return self._client.models.generate_content(
+                model=self._model,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    temperature=temperature,
+                ),
+            )
+
+        response = await _with_backoff(_call)
+        return (response.text or "").strip()
+
+    async def stream_text(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.6,
+    ) -> AsyncIterator[str]:
+        def _stream():
+            return self._client.models.generate_content_stream(
+                model=self._model,
+                contents=user_prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    temperature=temperature,
+                ),
+            )
+
+        stream = await asyncio.to_thread(_stream)
+        for chunk in stream:
+            text = getattr(chunk, "text", None)
+            if text:
+                yield text
+                await asyncio.sleep(0)
 
 
 def _map_gemini_image_error(exc: Exception, model: str) -> AppError:
