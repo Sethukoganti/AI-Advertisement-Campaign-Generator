@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: atelier-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: atelier
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TEXT_PROVIDER
+        value: mock
+      - key: TEXT_FALLBACK_PROVIDER
+        value: ""
+      - key: EMBEDDING_PROVIDER
+        value: mock
+      - key: IMAGE_PROVIDER
+        value: mock
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_TEXT_MODEL
+        value: openai/gpt-oss-120b
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_TEXT_MODEL
+        value: gemini-2.5-flash
+      - key: HF_TOKEN
+        sync: false
+      - key: HF_IMAGE_MODEL
+        value: black-forest-labs/FLUX.1-schnell
+      - key: BACKGROUND_REMOVAL_ENABLED
+        value: "true"
+      - key: BACKGROUND_REMOVAL_MODEL
+        value: u2net
+      - key: TTS_ENABLED
+        value: "true"
+      - key: TTS_PROVIDER
+        value: edge
+      - key: PROMETHEUS_ENABLED
+        value: "true"

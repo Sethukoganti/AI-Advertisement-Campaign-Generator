@@ -1,5 +1,7 @@
 # Atelier - AI Advertisement Campaign Generator
 
+Try at this url---https://ai-advertisement-campaign-generator.vercel.app
+
 Atelier turns a product brief into an editable, multi-channel campaign. It includes a React
 campaign studio, a FastAPI REST API, MongoDB persistence, FAISS retrieval, a deterministic Python
 budget engine, and a Pillow-based poster compositor. The default mock providers run locally without

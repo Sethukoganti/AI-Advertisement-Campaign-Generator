@@ -131,12 +131,11 @@ async def retry_failed_job(
     job = await db["generation_jobs"].find_one({"_id": j_oid, "user_id": current_user["_id"]})
     if not job:
         raise AppError("NOT_FOUND", "Job not found", status_code=404)
-    if job["status"] != "failed":
-        raise AppError(
-            "INVALID_JOB_STATE",
-            "Only failed generation jobs can be retried",
-            status_code=409,
-        )
+    has_failed_step = any(s.get("status") == "failed" for s in job.get("steps", []))
+    if job["status"] in ("queued", "running") and not has_failed_step:
+        return _to_job_response(job)
+    if job["status"] != "failed" and not has_failed_step:
+        return _to_job_response(job)
 
     steps = job["steps"]
     for s in steps:

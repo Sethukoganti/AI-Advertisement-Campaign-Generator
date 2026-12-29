@@ -56,7 +56,8 @@ export function BackgroundRemovalTool({
         setOriginalPreviewUrl(null)
         return
       }
-      const res = await fetch(`/api/v1/assets/${selectedAssetId}/file`, {
+      const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+      const res = await fetch(`${base}/assets/${selectedAssetId}/file`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) return
@@ -81,7 +82,8 @@ export function BackgroundRemovalTool({
         setProcessedPreviewUrl(null)
         return
       }
-      const res = await fetch(`/api/v1/assets/${processedAsset.id}/file`, {
+      const base = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+      const res = await fetch(`${base}/assets/${processedAsset.id}/file`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!res.ok) return
