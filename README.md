@@ -131,7 +131,7 @@ Audit of the 17 acceptance criteria against the implementation:
 |  14 | Budget             |  PASS  | Python computes channel and phase allocations; sliders redistribute exact 100% totals; estimate ranges and assumptions are labelled.                                  |
 |  15 | Tones              |  PASS  | Brief-level tone plus independent tone selectors for creative sections and social, email, and WhatsApp regeneration.                                                  |
 |  16 | Preview            |  PASS  | Poster compositor and phone/desktop platform mockups are shown before export/copy actions; report preview precedes PDF/ZIP downloads.                                 |
-|  17 | Report             |  PASS  | Complete report preview and PDF sections cover summary, audience, strategy, creatives, channels, calendar, budget, risks, and KPIs; ZIP includes all campaign assets. |
+
 
 ### Key automated checks
 
