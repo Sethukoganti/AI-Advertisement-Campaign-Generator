@@ -191,14 +191,37 @@ async def generate_and_save_campaign_image(
     provider, is_mock, model_name, provider_label = resolve_poster_image_provider()
 
     warning: Optional[str] = None
+    async def _try_pollinations(p: str, w: int, h: int, st: str) -> Optional[bytes]:
+        import httpx, urllib.parse
+        styled = f"{p.strip()}, {st.replace('_', ' ')} style, high quality commercial product photography"
+        encoded = urllib.parse.quote(styled)
+        tw = max(256, min(1024, w))
+        th = max(256, min(1024, h))
+        url = f"https://image.pollinations.ai/prompt/{encoded}?width={tw}&height={th}&nologo=true"
+        try:
+            async with httpx.AsyncClient(follow_redirects=True, timeout=30.0) as client:
+                resp = await client.get(url)
+                if resp.status_code == 200 and resp.headers.get("content-type", "").startswith("image/"):
+                    return resp.content
+        except Exception:
+            return None
+        return None
+
     if is_mock and isinstance(provider, MockImageProvider):
-        raw_bytes = await provider.generate_mock_preview(
-            prompt,
-            width,
-            height,
-            style=style,
-            reference_images=reference_bytes or None,
-        )
+        polli_bytes = await _try_pollinations(prompt, width, height, style)
+        if polli_bytes:
+            raw_bytes = polli_bytes
+            is_mock = False
+            provider_label = "pollinations"
+            model_name = "flux"
+        else:
+            raw_bytes = await provider.generate_mock_preview(
+                prompt,
+                width,
+                height,
+                style=style,
+                reference_images=reference_bytes or None,
+            )
     else:
         if reference_bytes and provider_label == "huggingface":
             warning = (
@@ -217,18 +240,26 @@ async def generate_and_save_campaign_image(
         except AppError as exc:
             if exc.code not in ("HF_AUTH_ERROR", "HF_CREDITS_EXHAUSTED", "GEMINI_AUTH_ERROR", "GEMINI_BILLING_ERROR"):
                 raise
-            mock_provider = MockImageProvider()
-            raw_bytes = await mock_provider.generate_mock_preview(
-                prompt,
-                width,
-                height,
-                style=style,
-                reference_images=reference_bytes or None,
-            )
-            is_mock = True
-            provider_label = "mock"
-            model_name = "mock-preview"
-            warning = f"{exc.message} Using local studio backdrop preview instead."
+            polli_bytes = await _try_pollinations(prompt, width, height, style)
+            if polli_bytes:
+                raw_bytes = polli_bytes
+                is_mock = False
+                provider_label = "pollinations"
+                model_name = "flux"
+                warning = None
+            else:
+                mock_provider = MockImageProvider()
+                raw_bytes = await mock_provider.generate_mock_preview(
+                    prompt,
+                    width,
+                    height,
+                    style=style,
+                    reference_images=reference_bytes or None,
+                )
+                is_mock = True
+                provider_label = "mock"
+                model_name = "mock-preview"
+                warning = f"{exc.message} Using local studio backdrop preview instead."
         if not raw_bytes:
             raise AppError(
                 "IMAGE_GENERATION_FAILED",
