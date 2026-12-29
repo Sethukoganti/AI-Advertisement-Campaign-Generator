@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
 
     prometheus_enabled: bool = True
+    metrics_bearer_token: str = ""
 
     @property
     def app_name(self) -> str:

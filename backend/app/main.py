@@ -80,9 +80,18 @@ def create_app() -> FastAPI:
         return {"status": "ok", "app": settings.app_name}
 
     @app.get("/metrics", include_in_schema=False)
-    async def metrics_endpoint() -> Response:
+    async def metrics_endpoint(request: Request) -> Response:
         if not settings.prometheus_enabled:
             return Response(status_code=404)
+        expected_token = (settings.metrics_bearer_token or "").strip()
+        if expected_token:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header != f"Bearer {expected_token}":
+                return Response(
+                    content="Unauthorized",
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
         payload, content_type = render_prometheus_metrics()
         return Response(content=payload, media_type=content_type)
 
