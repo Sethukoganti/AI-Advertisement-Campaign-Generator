@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
 
     prometheus_enabled: bool = True
-
+    prometheus_bearer_token: str = ""
     @property
     def app_name(self) -> str:
         return _load_brand_config().get("appName", "Atelier")

@@ -1,3 +1,4 @@
+import hmac
 import time
 from contextlib import asynccontextmanager
 
@@ -80,11 +81,39 @@ def create_app() -> FastAPI:
         return {"status": "ok", "app": settings.app_name}
 
     @app.get("/metrics", include_in_schema=False)
-    async def metrics_endpoint() -> Response:
-        if not settings.prometheus_enabled:
-            return Response(status_code=404)
-        payload, content_type = render_prometheus_metrics()
-        return Response(content=payload, media_type=content_type)
+async def metrics_endpoint(request: Request) -> Response:
+    if not settings.prometheus_enabled:
+        return Response(status_code=404)
+
+    expected_token = settings.prometheus_bearer_token
+
+    # Fail closed if the monitoring token is not configured.
+    if not expected_token:
+        return Response(
+            content="Metrics authentication is not configured",
+            status_code=503,
+        )
+
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, provided_token = authorization.partition(" ")
+
+    if (
+        scheme.lower() != "bearer"
+        or not separator
+        or not hmac.compare_digest(provided_token, expected_token)
+    ):
+        return Response(
+            content="Unauthorized",
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload, content_type = render_prometheus_metrics()
+
+    return Response(
+        content=payload,
+        media_type=content_type,
+    )
 
     return app
 
