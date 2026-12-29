@@ -67,7 +67,7 @@ def _is_retryable_groq_error(exc: Exception) -> bool:
     if isinstance(exc, (groq.RateLimitError, groq.APITimeoutError, groq.InternalServerError, groq.APIConnectionError, asyncio.TimeoutError)):
         return True
     msg = str(exc).lower()
-    return any(tok in msg for tok in ("429", "rate", "timeout", "502", "503", "504", "connection"))
+    return any(tok in msg for tok in ("429", "rate", "timeout", "502", "503", "504", "connection", "json_validate_failed", "failed to validate json"))
 
 
 class GroqTextProvider(TextProvider):
@@ -143,7 +143,11 @@ class GroqTextProvider(TextProvider):
                         or "model_not_found" in str(exc).lower()
                         or "decommissioned" in str(exc).lower()
                     )
-                    if is_model_missing and model_idx < len(models) - 1:
+                    is_json_fail = (
+                        "json_validate_failed" in str(exc).lower()
+                        or "failed to validate json" in str(exc).lower()
+                    )
+                    if (is_model_missing or is_json_fail) and model_idx < len(models) - 1:
                         break
                     is_rate_limit = isinstance(exc, groq.RateLimitError) or "429" in str(exc).lower()
                     allowed_attempts = max_attempts if is_rate_limit else self._max_retries
