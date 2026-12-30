@@ -1,0 +1,117 @@
+1. What Problem Are We Solving?
+
+In the real world, launching a proper marketing campaign for a product requires multiple specialists and weeks of work:
+
+A Marketing Strategist to define target audiences and channels.
+A Copywriter to write slogans, captions, emails, WhatsApp messages, and video scripts.
+A Graphic Designer to remove product backgrounds, create posters in different sizes, and generate QR codes.
+A Translator to localize ads into regional languages (like Telugu, Hindi, Tamil, etc.).
+A Voiceover Artist to record audio for reels/ads.
+A Data Analyst to plan budgets, score ad quality, analyze competitors, and run A/B tests.
+
+Small businesses, startups, students, and local brands cannot afford all of these tools and people separately. They end up bouncing between 8–10 disconnected apps (ChatGPT, Canva, Google Translate, Excel, remove.bg, QR generators, etc.), wasting time and getting inconsistent branding.
+
+What Atelier Solves
+
+Atelier combines the entire end-to-end marketing agency workflow into one single web platform. A user enters one product brief (name, category, price, USP, target audience, budget, tone) and receives a complete, editable, multi-channel advertisement campaign—ready to preview, export, and publish.
+
+2. Real-World Working & Applications
+Who uses it in the real world?
+Small Businesses & Local Shops (bakeries, clothing stores, handmade crafts, electronics): Quickly generate festival offers, WhatsApp broadcasts, Instagram posters, and QR codes.
+D2C Startups & E-Commerce Brands: Plan 30-day product launches with multi-channel copy, budget splits across Instagram/Facebook/LinkedIn/X, and ad performance tracking.
+Marketing Agencies & Freelancers: Draft client campaign proposals and export professional PDF reports + ZIP asset bundles in minutes instead of days.
+College Clubs, Event Organizers & Creators: Create promotional posters, video scripts (15s/30s/60s), voiceovers, and posting schedules for fests and workshops.
+Regional Brands in India & Globally: Translate one campaign into 15 languages (including Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Urdu, French, Spanish, German, Arabic) with RTL support.
+3. How the System Works (Technical Architecture)
+Layer	Technology	Role
+Frontend	React 19, TypeScript, Vite, Tailwind CSS, Zustand, TanStack Query	Hosted on Vercel (ai-advertisement-campaign-generator.vercel.app) with Vercel Web Analytics
+Backend API	FastAPI (Python 3.12), Uvicorn, Pydantic	Hosted on Render (ai-advertisement-campaign-generator.onrender.com)
+Database	MongoDB Atlas (M0 Cloud Cluster)	Stores users, campaigns, assets, chat history, versions, and A/B test data
+RAG / Memory	FAISS (faiss-cpu)	Retrieves relevant marketing guidelines and brand memory per user
+AI Providers	Groq (openai/gpt-oss-120b), Gemini (gemini-2.5-flash), Hugging Face / Pollinations, Edge TTS, rembg	Text generation, assistant chat, voiceovers, background removal, image compositing
+Observability	Prometheus (/metrics), Grafana Cloud, Langfuse	Tracks API requests, latency, memory, and AI operations
+Exports	ReportLab (PDF), Pillow (PNG), zipfile (ZIP), CSV, ICS	Generates client-ready reports, posters, and calendar downloads
+4. Complete Explanation of Every Page & Tab
+A. Authentication Page (/login / /register)
+Purpose: Secure user accounts using JWT authentication and bcrypt password hashing.
+What happens: Each user only sees their own private campaigns and uploaded images. Registering a new account automatically creates a seeded demo campaign (Kora Ceramic Pour-Over (Demo)) so the user can explore immediately.
+B. Campaigns Dashboard (/dashboard)
+Shows all campaigns created by the user with status badges (draft, generating, ready).
++ New Campaign: Opens the Campaign Creation Wizard.
+Brand Kit: Manage default brand colors, logo, and voice.
+Settings: Configure theme (dark/light) and preferences.
+C. New Campaign Wizard (/campaigns/new)
+
+A guided multi-step form capturing the Product Brief:
+
+Product Info: Name, category, description, key features, price, USP (Unique Selling Proposition), website, and optional product/logo image upload.
+Uploaded images are validated, stripped of metadata, and dominant brand colors are automatically extracted.
+Target Audience: Age groups, interests, and location (e.g., India).
+Objective & Budget: Campaign goal (Brand Awareness, Product Launch, Sales, etc.), target platforms (Instagram, Facebook, LinkedIn, X, Email, WhatsApp), budget amount, currency (INR), and duration (e.g., 30 days).
+Tone & Language: Voice style (Professional, Playful, Luxury, Minimalist, etc.) and primary language.
+D. Campaign Studio (/studio/:id) — Core Workspace
+
+Top action bar:
+
+Generate Campaign: Runs the 6-step automated pipeline:
+Retrieve — Pulls marketing best practices from FAISS.
+Strategy — Builds positioning, personas, and channel plan.
+Copy — Generates slogans, descriptions, social posts, email, WhatsApp drafts, video scripts, and visual concepts.
+Visuals — Creates initial poster configurations.
+Schedule & Budget — Builds a 30-day calendar and deterministic budget split.
+Report — Compiles executive summary, KPIs, and risks.
+AI Assistant: Opens a campaign-aware conversational chat sidebar saved in MongoDB.
+Versions: View and restore previous versions of campaign outputs.
+All 17 Tabs inside Campaign Studio
+Strategy
+Shows brand Positioning, 2–3 Target Audience Personas (age, occupation, pain points, motivations, preferred channels), and a tailored strategy for each persona.
+Copy
+10+ Slogans (with a favorite/save star button), Product Descriptions (short, medium, long, promotional), and 3+ Creative Angles/Variations to compare side-by-side.
+Includes a tone selector to regenerate sections in different tones.
+Multilingual
+Translates the campaign into 15 languages (including Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Urdu, Arabic, French, Spanish, German).
+Supports RTL (Right-to-Left) layout for Arabic/Urdu and Unicode PDF export.
+Festivals
+Generates occasion/festival-specific campaigns using verified calendar dates (e.g., Diwali, Pongal, Sankranti, Christmas, New Year) or custom dates.
+Posters & Studio
+6 Poster Themes (e.g., Editorial Ivory, Charcoal Gold) and 4 Aspect Ratios (1:1, 4:5, 9:16, 16:9).
+Edit headlines, subheadlines, CTAs, drag/reposition layers, and render high-resolution PNG posters.
+Includes AI Background Removal (rembg with before/after slider), Studio Image Generator (composites your uploaded product photo onto styled studio backdrops), and QR Code Generator (with UTM tracking parameters, logo embedding, contrast check, and PNG/SVG download).
+Voiceover
+AI Voiceover Studio powered by Edge TTS neural voices.
+Choose language, voice, speed, and pitch, type/paste your ad script, preview audio live, and download MP3/WAV.
+Social
+Ready-to-post drafts for Instagram, Facebook, LinkedIn, and X (Twitter).
+Enforces platform character limits (e.g., X ≤ 280 chars), generates hashtags, and displays phone/desktop feed mockups.
+Email & WhatsApp
+Email: 3+ subject lines, preview text, plain-text body, and styled HTML email.
+WhatsApp: Multiple short promotional message drafts with click-to-share links (no automated spam/bulk sending).
+Video Scripts
+Structured 15-second, 30-second, and 60-second video/reel scripts with scene-by-scene duration, visual direction, voiceover narration, and on-screen text.
+Channels
+Ranked marketing channel recommendations with priority (primary/secondary), rationale, and recommended content format.
+Calendar
+Interactive 30-day Month & Week content calendar with drag-to-reschedule persistence.
+Export as CSV (for Excel/Google Sheets) or ICS (for Google Calendar/Outlook).
+Budget
+Python-calculated channel and phase budget allocations (totaling exactly 100%).
+Interactive sliders that automatically redistribute percentages across channels and phases, along with estimated reach/impression ranges.
+Ad Quality
+10-dimension heuristic scoring of your ad copy (clarity, urgency, CTA strength, brand consistency, etc.) with a visual chart and approval-gated improvement suggestions.
+Competitors
+Safe public URL import, SWOT analysis (Strengths, Weaknesses, Opportunities, Threats), and competitor comparison table.
+A/B Testing
+Enter or CSV-import real ad metrics (impressions, clicks, conversions, spend).
+Automatically computes CTR, CPC, CPM, CPA, ROAS, ROI, and two-proportion z-test statistical significance to identify the winning ad variant.
+Performance
+Log and track ongoing campaign metrics over time.
+Report (/report/:id)
+Complete printable report preview covering executive summary, audience, strategy, creatives, channels, calendar, budget, risks, and KPIs.
+Export PDF: Downloads a formatted PDF with embedded Unicode fonts (supports ₹ rupee glyph and Indian languages).
+Export ZIP: Bundles the PDF, full campaign JSON, calendar CSV & ICS, all uploaded images, and rendered PNG posters into one download.
+5. Live Deployment Links
+Frontend (Vercel): https://ai-advertisement-campaign-generator.vercel.app
+Backend (Render): https://ai-advertisement-campaign-generator.onrender.com
+API Docs (Swagger): https://ai-advertisement-campaign-generator.onrender.com/api/v1/docs
+Health Check: https://ai-advertisement-campaign-generator.onrender.com/api/v1/health
+Prometheus Metrics: https://ai-advertisement-campaign-generator.onrender.com/metrics
